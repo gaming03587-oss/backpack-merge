@@ -3,7 +3,7 @@ import { sound } from './audio/sound';
 import { formatLoopNumeral } from './config/biomes';
 import { rollModifierChoices } from './config/modifiers';
 import { initLang, t } from './i18n';
-import { YandexPlatform } from './platform/yandex';
+import { platform } from './platform/gamepush';
 import { GameStore } from './state/store';
 import {
   FIXED_DT,
@@ -54,7 +54,6 @@ async function bootstrap(): Promise<void> {
     throw new Error('Root elements #ui-root or #battle not found');
   }
 
-  const platform = new YandexPlatform();
   await platform.init();
   initLang(platform.getLang());
   canvas.setAttribute('aria-label', t('battleArenaLabel'));

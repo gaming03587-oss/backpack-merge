@@ -23,7 +23,40 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23231a13'/%3E%3Crect x='7' y='10' width='18' height='15' rx='3' fill='%238c5a2b' stroke='%23e5b54f' stroke-width='2'/%3E%3Cpath d='M12 10V8a4 4 0 0 1 8 0v2M7 16h18' fill='none' stroke='%23e5b54f' stroke-width='2'/%3E%3C/svg%3E"
     />
     <title>Backpack Merge</title>
-    <script src="/sdk.js"></script>
+    <script>
+      (function () {
+        window.__gpInstance = null;
+        window.__gpCallbacks = [];
+        window.__gpLoadFailed = false;
+        window.__gpFailCallbacks = [];
+        window.onGPInit = function (gp) {
+          window.__gpInstance = gp;
+          window.__gpLoadFailed = false;
+          var cbs = window.__gpCallbacks.slice();
+          window.__gpCallbacks.length = 0;
+          window.__gpFailCallbacks.length = 0;
+          for (var i = 0; i < cbs.length; i++) {
+            try {
+              cbs[i](gp);
+            } catch (e) {
+              // ignore callback error
+            }
+          }
+        };
+        window.__gpOnFail = function (cb) {
+          if (window.__gpInstance) return;
+          if (window.__gpLoadFailed) {
+            try {
+              cb();
+            } catch (e) {
+              // ignore
+            }
+            return;
+          }
+          window.__gpFailCallbacks.push(cb);
+        };
+      })();
+    </script>
   </head>
   <body>
     <div id="app">
@@ -54,5 +87,115 @@
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      (function () {
+        var hosts = [
+          'https://gs.eponesh.com/sdk/game-score.js',
+          'https://s3.gamepush.com/files/gs/sdk/game-score.js',
+          'https://s3-eu.gamepush.com/sdk/game-score.js',
+          'https://gamepush.com/sdk/game-score.js',
+        ];
+        var query =
+          '?projectId=35502&publicToken=i7DaOFeWxE602p6sDpSuXt19FPKH0fp3&callback=onGPInit';
+        var started = false;
+        var failed = false;
+        var tried = {};
+        var controllers = [];
+
+        function abortProbes() {
+          for (var i = 0; i < controllers.length; i++) {
+            try {
+              controllers[i].abort();
+            } catch (e) {
+              // ignore
+            }
+          }
+          controllers.length = 0;
+        }
+
+        function markAllFailed() {
+          if (window.__gpInstance || failed) return;
+          failed = true;
+          window.__gpLoadFailed = true;
+          var cbs = window.__gpFailCallbacks.slice();
+          window.__gpFailCallbacks.length = 0;
+          window.__gpCallbacks.length = 0;
+          for (var i = 0; i < cbs.length; i++) {
+            try {
+              cbs[i]();
+            } catch (e) {
+              // ignore
+            }
+          }
+        }
+
+        function nextUntried(startIdx) {
+          for (var n = 0; n < hosts.length; n++) {
+            var candidate = (startIdx + n) % hosts.length;
+            if (!tried[candidate]) return candidate;
+          }
+          return -1;
+        }
+
+        function loadFrom(idx) {
+          if (window.__gpInstance || failed) return;
+          var target = nextUntried(idx);
+          if (target === -1) {
+            markAllFailed();
+            return;
+          }
+          tried[target] = true;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = hosts[target] + query;
+          s.onerror = function () {
+            if (window.__gpInstance) return;
+            loadFrom(target + 1);
+          };
+          document.body.appendChild(s);
+        }
+
+        function startFirst(idx) {
+          if (started || window.__gpInstance) return;
+          started = true;
+          clearTimeout(raceTimer);
+          abortProbes();
+          loadFrom(idx);
+        }
+
+        var raceTimer = setTimeout(function () {
+          startFirst(0);
+        }, 5000);
+
+        if (typeof fetch !== 'function') {
+          startFirst(0);
+          return;
+        }
+
+        var probeFailures = 0;
+        for (var i = 0; i < hosts.length; i++) {
+          (function (index) {
+            var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            if (ctrl) controllers.push(ctrl);
+            var opts = { method: 'HEAD', mode: 'no-cors' };
+            if (ctrl) opts.signal = ctrl.signal;
+            fetch(hosts[index] + query, opts)
+              .then(function () {
+                startFirst(index);
+              })
+              .catch(function () {
+                if (started) return;
+                probeFailures++;
+                if (probeFailures >= hosts.length) {
+                  clearTimeout(raceTimer);
+                  started = true;
+                  abortProbes();
+                  markAllFailed();
+                }
+              });
+          })(i);
+        }
+      })();
+    </script>
   </body>
 </html>

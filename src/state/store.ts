@@ -292,6 +292,17 @@ export class GameStore {
       }
       meta.tutorialDone = Boolean(loaded.meta.tutorialDone);
 
+      // Preserve unknown v14 meta fields (e.g. selectedHero, noAds, starterPackBought)
+      // so writing back to GamePush cloud 'save' does not wipe them.
+      const knownMetaKeys = new Set(['crystals', 'bestWave', 'upgrades', 'tutorialDone']);
+      const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+      const metaRecord = meta as unknown as Record<string, unknown>;
+      const rawMetaRecord = loaded.meta as unknown as Record<string, unknown>;
+      for (const key of Object.keys(rawMetaRecord)) {
+        if (knownMetaKeys.has(key) || unsafeKeys.has(key)) continue;
+        metaRecord[key] = rawMetaRecord[key];
+      }
+
       const rawPendingRevive = Boolean(loaded.pendingRevive);
       const activeRun = sanitizeRunState(loaded.activeRun, rawPendingRevive);
       const restoreRevive = Boolean(

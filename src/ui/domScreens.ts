@@ -37,7 +37,7 @@ import {
   toggleLang,
 } from '../i18n';
 import type { GameStore } from '../state/store';
-import type { LeaderboardEntry } from '../platform/yandex';
+import type { LeaderboardEntry } from '../platform/gamepush';
 import { canMerge, computeItemStats, getOrthogonalInfo } from '../systems/grid';
 import type { ItemId, ModifierId, PlacedItem } from '../types';
 
