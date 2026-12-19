@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist.zip
+upload-v14/
+.taste-skill/
+*.log
+.DS_Store
+Thumbs.db

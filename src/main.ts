@@ -1,0 +1,314 @@
+import './style.css';
+import { sound } from './audio/sound';
+import { formatLoopNumeral } from './config/biomes';
+import { rollModifierChoices } from './config/modifiers';
+import { initLang, t } from './i18n';
+import { YandexPlatform } from './platform/yandex';
+import { GameStore } from './state/store';
+import {
+  FIXED_DT,
+  createBattleSimulation,
+  stepBattle,
+  type BattleSimulation,
+} from './systems/battleEngine';
+import { BattleCanvasRenderer } from './ui/battleCanvas';
+import { DomScreens } from './ui/domScreens';
+
+// Отключаем контекстное меню и случайный скролл клавиатурой (требования модерации Яндекс Игр)
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.code === 'Space') {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'BUTTON' ||
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        tag === 'A' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      return;
+    }
+    if (
+      e.code === 'ArrowUp' ||
+      e.code === 'ArrowDown' ||
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight'
+    ) {
+      e.preventDefault();
+    }
+  },
+  { passive: false },
+);
+
+async function bootstrap(): Promise<void> {
+  const uiRoot = document.getElementById('ui-root');
+  const canvas = document.getElementById('battle') as HTMLCanvasElement | null;
+  if (!uiRoot || !canvas) {
+    throw new Error('Root elements #ui-root or #battle not found');
+  }
+
+  const platform = new YandexPlatform();
+  await platform.init();
+  initLang(platform.getLang());
+
+  const store = new GameStore();
+  store.setPersistCallback((data) => platform.saveData(data));
+
+  const saved = await platform.loadSave();
+  store.hydrate(saved);
+  if (store.save.meta.bestWave > 0) {
+    void platform.submitScore(store.save.meta.bestWave);
+  }
+
+  const renderer = new BattleCanvasRenderer(canvas);
+
+  let currentSim: BattleSimulation | null = null;
+  let accumulator = 0;
+  let battleEndDelay = 0;
+  let isPaused = false;
+  let godMode = false;
+  let lastFrameTime = performance.now();
+
+  platform.onPauseChange((paused) => {
+    isPaused = paused;
+    sound.setSystemMuted(paused);
+    if (!paused) {
+      lastFrameTime = performance.now();
+    }
+  });
+
+  const ui = new DomScreens(uiRoot, store, {
+    onStartNewRun: () => {
+      store.startNewRun();
+      platform.gameplayStart();
+    },
+    onContinueRun: () => {
+      store.continueRun();
+      platform.gameplayStart();
+    },
+    onStartBattle: () => {
+      const run = store.save.activeRun;
+      if (!run) return;
+      if (!store.startBattle()) {
+        if (run.pendingModifiers && run.pendingModifiers.length > 0) {
+          ui.showToast(t('modModalSub'));
+        } else {
+          ui.showToast(t('toastNeedItem'));
+        }
+        return;
+      }
+      currentSim = createBattleSimulation(run, store.save.meta, godMode);
+      accumulator = 0;
+      battleEndDelay = 0;
+      renderer.resetEffects();
+      renderer.resize();
+      if (currentSim.events.length > 0) {
+        renderer.pushEvents(currentSim.events);
+      }
+      canvas.classList.add('visible');
+    },
+    onToggleSpeed: () => {
+      store.toggleSpeed();
+    },
+    onBackToMenu: () => {
+      const fromResult = store.screen === 'RESULT';
+      currentSim = null;
+      canvas.classList.remove('visible');
+      platform.gameplayStop();
+      platform.flushCloudSave();
+      store.goToMenu();
+      if (fromResult) {
+        void platform.showInterstitial();
+      }
+    },
+    onRewardedDoubleCrystals: async () => {
+      const ok = await platform.showRewarded();
+      if (ok && store.doubleResultCrystals()) {
+        sound.playVictory();
+        ui.showToast(t('toastDoubled'));
+      }
+    },
+    onRewardedReroll: async () => {
+      const ok = await platform.showRewarded();
+      if (ok && store.applyAdReroll()) {
+        sound.playBuy();
+        ui.showToast(t('toastAdReroll'));
+      }
+    },
+    onRewardedGold: async () => {
+      const ok = await platform.showRewarded();
+      if (ok && store.applyAdGold()) {
+        sound.playBuy();
+        ui.showToast(t('toastAdGold'));
+      }
+    },
+    onRewardedRevive: async () => {
+      const ok = await platform.showRewarded();
+      if (ok && store.reviveFromDefeat()) {
+        platform.gameplayStart();
+        sound.playHeal();
+        ui.showToast(t('toastRevived'));
+      }
+    },
+    onDeclineRevive: () => {
+      sound.playDefeat();
+      store.declineRevive();
+      platform.gameplayStop();
+      platform.flushCloudSave();
+      void platform.submitScore(store.save.meta.bestWave);
+    },
+    onOpenLeaderboard: () =>
+      platform.getLeaderboardTop(
+        store.save.meta.bestWave,
+        t('lbAnonymous'),
+        t('lbYou'),
+      ),
+  });
+
+  store.subscribe(() => {
+    if (store.screen !== 'BATTLE') {
+      canvas.classList.remove('visible');
+    }
+    ui.render();
+  });
+
+  ui.render();
+  platform.ready();
+
+  // Отладочный режим (только в npm run dev; полностью вырезается из production dist.zip)
+  if (import.meta.env.DEV) {
+    const debugApi = {
+      god: (on = true) => {
+        godMode = on;
+        ui.showToast(on ? 'GOD MODE: ON' : 'GOD MODE: OFF');
+        return godMode;
+      },
+      wave: (n: number) => {
+        if (!store.save.activeRun) store.startNewRun();
+        const run = store.save.activeRun!;
+        run.wave = Math.max(1, Math.floor(n));
+        store.screen = 'PREP';
+        store.persist();
+        ui.render();
+        return run.wave;
+      },
+      gold: (amount = 999) => {
+        if (!store.save.activeRun) store.startNewRun();
+        store.save.activeRun!.gold += amount;
+        store.persist();
+        ui.render();
+        return store.save.activeRun!.gold;
+      },
+      crystals: (amount = 999) => {
+        store.save.meta.crystals += amount;
+        store.persist();
+        ui.render();
+        return store.save.meta.crystals;
+      },
+      tutorial: () => {
+        store.save.meta.tutorialDone = false;
+        store.tutorialStep = 0;
+        if (!store.save.activeRun) store.startNewRun();
+        store.screen = 'PREP';
+        ui.render();
+      },
+      modifier: () => {
+        if (!store.save.activeRun) store.startNewRun();
+        const run = store.save.activeRun!;
+        run.pendingModifiers = rollModifierChoices(run.modifiers, 3);
+        store.screen = 'PREP';
+        store.persist();
+        ui.render();
+        return run.pendingModifiers;
+      },
+    };
+    (window as unknown as { __debug: typeof debugApi }).__debug = debugApi;
+    console.info('[DEV] __debug ready: __debug.god(), __debug.wave(5|6|11|16|21), __debug.gold(), __debug.crystals(), __debug.modifier(), __debug.tutorial()');
+  }
+
+  // Главный цикл requestAnimationFrame (активен для Canvas-автобоя)
+  const loop = (now: number) => {
+    const rawDt = Math.min((now - lastFrameTime) / 1000, 0.1);
+    lastFrameTime = now;
+
+    if (!isPaused && store.screen === 'BATTLE' && currentSim) {
+      const run = store.save.activeRun;
+      const speedMult = run ? run.speedMult : 1;
+
+      if (currentSim.outcome === 'ongoing') {
+        accumulator += rawDt * speedMult;
+        while (accumulator >= FIXED_DT && currentSim.outcome === 'ongoing') {
+          const events = stepBattle(currentSim, FIXED_DT);
+          renderer.pushEvents(events);
+          accumulator -= FIXED_DT;
+        }
+      } else {
+        battleEndDelay += rawDt;
+        if (battleEndDelay >= 0.85) {
+          const outcome = currentSim.outcome;
+          currentSim = null;
+          const res = store.finishBattle(outcome);
+          if (res.type === 'loop_complete') {
+            sound.playVictory();
+            const numeral = formatLoopNumeral(res.newLoop ?? 2);
+            ui.showToast(`${t('loopLabel')} ${numeral}! +${res.goldReward ?? 0}g`);
+            platform.flushCloudSave();
+            void platform.submitScore(store.save.meta.bestWave);
+            void platform.showInterstitial();
+            if (res.waveCompleted === 20) {
+              void platform.maybeRequestReview();
+            }
+          } else if (res.type === 'victory_wave') {
+            sound.playVictory();
+            ui.showToast(`${t('toastWin')} +${res.goldReward ?? 0}g`);
+            platform.flushCloudSave();
+            void platform.submitScore(store.save.meta.bestWave);
+            if (res.waveCompleted === 5) {
+              void platform.maybeRequestReview();
+            } else if (res.waveCompleted === 10) {
+              void platform.maybePromptShortcut();
+            }
+            // Interstitial каждые 3 волны (никогда на 1-й волне; кулдаун >= 90с внутри SDK)
+            if (res.waveCompleted && res.waveCompleted >= 3 && res.waveCompleted % 3 === 0) {
+              void platform.showInterstitial();
+            }
+          } else if (res.type === 'lose_life') {
+            sound.playDefeat();
+            ui.showToast(`${t('toastLoseLife')} ${res.livesLeft ?? 0}`);
+            platform.flushCloudSave();
+          } else if (res.type === 'offer_revive') {
+            platform.gameplayStop();
+          } else if (res.type === 'defeat_run') {
+            sound.playDefeat();
+            platform.gameplayStop();
+            platform.flushCloudSave();
+            void platform.submitScore(store.save.meta.bestWave);
+          }
+        }
+      }
+
+      if (currentSim) {
+        renderer.render(currentSim, rawDt);
+      }
+    }
+
+    requestAnimationFrame(loop);
+  };
+
+  requestAnimationFrame(loop);
+}
+
+void bootstrap().catch((err) => {
+  console.error('[Backpack Merge] Bootstrap failed:', err);
+  const root = document.getElementById('ui-root') ?? document.body;
+  root.textContent = 'Failed to start game. Please reload the page.';
+  root.style.cssText =
+    'display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;color:#f3ead8;background:#14100c;font-family:sans-serif;text-align:center;';
+});
