@@ -64,11 +64,11 @@ export interface ShopActionResult {
 
 export function buyShopSlot(run: RunState, slotIndex: number): ShopActionResult {
   const item = run.shopSlots[slotIndex];
-  if (!item) return { ok: false, code: 'empty', message: 'Слот пуст' };
+  if (!item) return { ok: false, code: 'empty', message: 'Slot is empty' };
 
   const cost = ITEMS[item.defId].shopCost;
   if (run.gold < cost) {
-    return { ok: false, code: 'no_gold', message: 'Недостаточно золота' };
+    return { ok: false, code: 'no_gold', message: 'Not enough gold' };
   }
 
   const freeCell = findFirstEmptyCell(run.items, run.gridTier);
@@ -94,13 +94,13 @@ export function buyShopSlot(run: RunState, slotIndex: number): ShopActionResult 
     return { ok: true };
   }
 
-  return { ok: false, code: 'full', message: 'Рюкзак и скамейка заполнены!' };
+  return { ok: false, code: 'full', message: 'Backpack and belt are full' };
 }
 
 export function rerollShop(run: RunState, meta: MetaState): ShopActionResult {
   const cost = getRerollCost(run.rerollCount, meta.upgrades.lucky_shop ?? 0, run.modifiers);
   if (run.gold < cost) {
-    return { ok: false, message: 'Недостаточно золота для обновления' };
+    return { ok: false, message: 'Not enough gold to reroll' };
   }
   run.gold -= cost;
   run.rerollCount += 1;
@@ -127,36 +127,36 @@ export function sellPlacedItem(
   if (gridIdx !== -1) {
     const refund = getSellPrice(run.items[gridIdx].investedGold);
     if (totalOwned === 1 && !canRecoverAfterSell(run, run.gold + refund, rerollCost)) {
-      return { ok: false, code: 'invalid', message: 'Нельзя продать последний предмет' };
+      return { ok: false, code: 'invalid', message: "Can't sell the last item" };
     }
     run.items.splice(gridIdx, 1);
     run.gold += refund;
-    return { ok: true, message: `Продано за +${refund}g` };
+    return { ok: true, message: `Sold for +${refund}g` };
   }
 
   const benchIdx = run.bench.findIndex((i) => i.uid === uid);
   if (benchIdx !== -1) {
     const refund = getSellPrice(run.bench[benchIdx].investedGold);
     if (totalOwned === 1 && !canRecoverAfterSell(run, run.gold + refund, rerollCost)) {
-      return { ok: false, code: 'invalid', message: 'Нельзя продать последний предмет' };
+      return { ok: false, code: 'invalid', message: "Can't sell the last item" };
     }
     run.bench.splice(benchIdx, 1);
     run.gold += refund;
-    return { ok: true, message: `Продано за +${refund}g` };
+    return { ok: true, message: `Sold for +${refund}g` };
   }
 
-  return { ok: false, code: 'empty', message: 'Предмет не найден' };
+  return { ok: false, code: 'empty', message: 'Item not found' };
 }
 
 export function expandBackpack(run: RunState): ShopActionResult {
   const cost = getExpandCost(run.gridTier);
   if (cost === null) {
-    return { ok: false, message: 'Максимальный размер рюкзака' };
+    return { ok: false, message: 'Backpack is at max size' };
   }
   if (run.gold < cost) {
-    return { ok: false, message: 'Недостаточно золота' };
+    return { ok: false, message: 'Not enough gold' };
   }
   run.gold -= cost;
   run.gridTier = (run.gridTier + 1) as GridTier;
-  return { ok: true, message: 'Рюкзак расширен!' };
+  return { ok: true, message: 'Backpack expanded' };
 }

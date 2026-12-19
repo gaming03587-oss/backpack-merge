@@ -86,6 +86,17 @@ const STRINGS = {
     hero: 'Герой',
     armorLabel: 'Броня',
     poisonLabel: 'Яд',
+    hpShort: 'ОЗ',
+    blockedLabel: 'БЛОК',
+    badgeMerge: 'ПАРА',
+    battleArenaLabel: 'Арена боя',
+    soundLabel: 'Звук',
+    langLabel: 'Язык',
+    statDmgShort: 'урн',
+    statArmorShort: 'броня',
+    statHealShort: 'леч.',
+    statPoisonShort: 'яд',
+    emptyBagHint: 'Перетащи предмет с пояса в рюкзак',
     sell: 'Скупщик',
     sold: 'Пусто',
     free: '0g',
@@ -102,22 +113,24 @@ const STRINGS = {
     crit: 'Крит',
     dmgShort: 'урн',
     victoryTitle: 'Победа',
+    loopClearedTitle: 'Круг пройден',
     defeatTitle: 'Поход окончен',
     victoryDesc: 'Двадцатая волна и Дракон Бездны пали.',
-    reachedWave: 'Пройден рубеж до волны',
+    reachedWave: 'Пал на волне',
     newBest: 'Новый рекорд',
     clearedWaves: 'Пройдено волн',
-    doubleCrystals: 'Удвоить добычу',
+    doubleCrystals: '×2 кристаллы (видео)',
     toMenu: 'В лагерь',
     reviveTitle: 'Второе дыхание',
     reviveDesc: 'Восстановить 1 жизнь за просмотр ролика и повторить бой?',
     reviveBtn: 'Вернуться в строй (+1 жизнь)',
     giveUpBtn: 'Завершить поход',
-    adReroll: 'Обновить 0g',
+    adReroll: 'Обновить (видео)',
     adGold: '+8 золота',
     synergyActive: 'Синергия',
     toastMerge: 'Уровень предмета повышен',
-    toastNeedItem: 'Положите хотя бы один предмет в рюкзак',
+    toastNeedItem: 'Положи хотя бы один предмет в рюкзак',
+    toastAdUnavailable: 'Реклама сейчас недоступна',
     toastDoubled: 'Награда удвоена',
     toastUpgraded: 'Улучшено',
     toastWin: 'Победа',
@@ -129,18 +142,18 @@ const STRINGS = {
     toastNoGold: 'Не хватает золота',
     toastExpanded: 'Рюкзак расширен',
     toastSold: 'Продано:',
-    toastCantSellLast: 'Нельзя продать последний предмет',
+    toastCantSellLast: 'Нужен предмет для боя — не хватит на замену',
     tutSkip: 'Пропустить',
     tutNext: 'Далее',
     tutDone: 'Понятно',
     tut1Title: 'Рюкзак героя',
-    tut1Text: 'Снаряжение в рюкзаке срабатывает в бою само по таймеру. Перетаскивай предметы в любые клетки.',
+    tut1Text: 'Снаряжение бьёт в бою само по таймеру. Перетаскивай предметы по клеткам.',
     tut2Title: 'Лавка торговца',
-    tut2Text: 'Покупай предметы за золото. Наведи курсор или зажми товар пальцем, чтобы посмотреть характеристики.',
-    tut3Title: 'Мердж и синергии',
-    tut3Text: 'Наложи два одинаковых предмета друг на друга, чтобы поднять уровень до L5. Соседние клетки усиливают друг друга.',
+    tut2Text: 'Покупай снаряжение за золото. Наведи или зажми товар, чтобы увидеть статы.',
+    tut3Title: 'Слияние и синергии',
+    tut3Text: 'Соедини два одинаковых предмета — поднимешь уровень до Ур.5. Соседние клетки дают синергию.',
     tut4Title: 'Пояс, скупщик и бой',
-    tut4Text: 'Запас держи на поясе, лишнее перетаскивай к скупщику за 50% цены. Когда готов — жми «В бой».',
+    tut4Text: 'Запас храни на поясе, лишнее продавай за 50%. Готов — жми «В бой».',
     tut5Title: 'Вечное возвращение',
     tut5Text: 'Путь ведёт через 4 локации: Таверну, Склеп, Тёмный лес и Цитадель. После 20-й волны цикл замкнётся — ты вернёшься в Таверну на новом Круге с более сильными врагами и большей наградой. Приятной игры!',
     tutStart: 'В поход!',
@@ -148,8 +161,8 @@ const STRINGS = {
     loopBonusPower: 'Урон, броня и лечение',
     loopBonusHp: 'Макс. ОЗ героя',
     loopBonusGold: 'Награда за круг и жизни',
-    loopBonusShop2: 'В лавке чаще выпадают предметы L2',
-    loopBonusShop3: 'В лавке гарантированно L2 и шанс L3',
+    loopBonusShop2: 'В лавке чаще выпадают предметы Ур.2',
+    loopBonusShop3: 'В лавке гарантированно Ур.2 и шанс Ур.3',
     loopBannerBtn: 'Продолжить путь',
     modModalTitle: 'Дар локации',
     modModalSub: 'Локация зачищена — выбери 1 модификатор на весь поход',
@@ -159,7 +172,7 @@ const STRINGS = {
     playAgain: 'В новый поход',
     lbTitle: 'Таблица рекордов',
     lbLoading: 'Загрузка…',
-    lbEmpty: 'Рекордов пока нет. Завершите первую волну!',
+    lbEmpty: 'Рекордов пока нет. Пройди первую волну!',
     lbAnonymous: 'Путник',
     lbYou: 'Вы',
     close: 'Закрыть',
@@ -185,6 +198,17 @@ const STRINGS = {
     hero: 'Hero',
     armorLabel: 'Armor',
     poisonLabel: 'Poison',
+    hpShort: 'HP',
+    blockedLabel: 'BLOCK',
+    badgeMerge: 'MERGE',
+    battleArenaLabel: 'Battle Arena',
+    soundLabel: 'Sound',
+    langLabel: 'Language',
+    statDmgShort: 'dmg',
+    statArmorShort: 'armor',
+    statHealShort: 'heal',
+    statPoisonShort: 'psn',
+    emptyBagHint: 'Move an item from belt to backpack',
     sell: 'Sell',
     sold: 'Empty',
     free: '0g',
@@ -201,22 +225,24 @@ const STRINGS = {
     crit: 'Crit',
     dmgShort: 'dmg',
     victoryTitle: 'Victory',
+    loopClearedTitle: 'Loop Cleared',
     defeatTitle: 'Run Ended',
     victoryDesc: 'Wave 20 cleared and the Abyss Dragon is slain.',
     reachedWave: 'Fell on wave',
     newBest: 'New Best',
     clearedWaves: 'Waves Cleared',
-    doubleCrystals: 'Double Shards',
+    doubleCrystals: '×2 Crystals (Ad)',
     toMenu: 'Return to Camp',
     reviveTitle: 'Second Wind',
     reviveDesc: 'Watch a short ad to restore 1 life and retry this wave?',
     reviveBtn: 'Revive (+1 Life)',
     giveUpBtn: 'End Run',
-    adReroll: 'Reroll 0g',
+    adReroll: 'Ad: Reroll',
     adGold: '+8 Gold',
     synergyActive: 'Synergy',
     toastMerge: 'Gear upgraded',
     toastNeedItem: 'Place at least one item in the backpack',
+    toastAdUnavailable: 'Ad unavailable right now',
     toastDoubled: 'Shards doubled',
     toastUpgraded: 'Upgraded',
     toastWin: 'Victory',
@@ -228,18 +254,18 @@ const STRINGS = {
     toastNoGold: 'Not enough gold',
     toastExpanded: 'Backpack expanded',
     toastSold: 'Sold:',
-    toastCantSellLast: "Can't sell your last item",
+    toastCantSellLast: "Need gear to fight — can't afford a replacement",
     tutSkip: 'Skip',
     tutNext: 'Next',
     tutDone: 'Got it',
     tut1Title: 'Hero Backpack',
-    tut1Text: 'All gear inside your pack triggers automatically in combat. Drag items freely to arrange them.',
+    tut1Text: 'Gear triggers automatically on its cooldown. Drag items freely across slots.',
     tut2Title: 'Merchant Stall',
-    tut2Text: 'Spend gold on new gear. Hover or press-and-hold any item in the shop to inspect its stats first.',
+    tut2Text: 'Buy gear with gold. Hover or hold any item to check its stats first.',
     tut3Title: 'Merge & Synergies',
-    tut3Text: 'Drag two identical items together to upgrade up to L5. Adjacent slots trigger bonus synergies.',
+    tut3Text: 'Merge two matching items to upgrade up to Lv.5. Adjacent slots grant synergies.',
     tut4Title: 'Belt, Sell & Fight',
-    tut4Text: 'Store spares on the belt or drag unwanted items to Sell for 50% gold. Hit Fight when ready.',
+    tut4Text: 'Keep spares on the belt or drag extras to Sell for 50%. Press Fight when ready.',
     tut5Title: 'Eternal Return',
     tut5Text: 'Your path crosses 4 realms: Tavern, Crypt, Dark Forest, and Citadel. After Wave 20 the cycle loops back to the Tavern with stronger foes and richer rewards. Enjoy the game!',
     tutStart: 'Let’s play!',
@@ -247,8 +273,8 @@ const STRINGS = {
     loopBonusPower: 'Damage, Armor & Heal',
     loopBonusHp: 'Hero Max HP',
     loopBonusGold: 'Loop bounty & lives restored',
-    loopBonusShop2: 'Merchant now frequently stocks L2 gear',
-    loopBonusShop3: 'Merchant now guarantees L2+ and stocks L3',
+    loopBonusShop2: 'Merchant now frequently stocks Lv.2 gear',
+    loopBonusShop3: 'Merchant now guarantees Lv.2+ and stocks Lv.3',
     loopBannerBtn: 'Continue Journey',
     modModalTitle: 'Realm Boon',
     modModalSub: 'Realm cleared — choose 1 modifier for this run',
@@ -284,6 +310,17 @@ const STRINGS = {
     hero: 'Kahraman',
     armorLabel: 'Zırh',
     poisonLabel: 'Zehir',
+    hpShort: 'Can',
+    blockedLabel: 'BLOK',
+    badgeMerge: 'EŞ',
+    battleArenaLabel: 'Savaş Arenası',
+    soundLabel: 'Ses',
+    langLabel: 'Dil',
+    statDmgShort: 'hsr',
+    statArmorShort: 'zırh',
+    statHealShort: 'iyil.',
+    statPoisonShort: 'zhr',
+    emptyBagHint: 'Kemerden çantaya bir eşya taşı',
     sell: 'Sat',
     sold: 'Boş',
     free: '0g',
@@ -300,22 +337,24 @@ const STRINGS = {
     crit: 'Kritik',
     dmgShort: 'hsr',
     victoryTitle: 'Zafer',
+    loopClearedTitle: 'Tur Tamamlandı',
     defeatTitle: 'Sefer Bitti',
     victoryDesc: '20. dalga geçildi ve Hiçlik Ejderhası yenildi.',
     reachedWave: 'Ulaşılan dalga',
     newBest: 'Yeni Rekor',
     clearedWaves: 'Geçilen Dalga',
-    doubleCrystals: 'Ödülü İkiye Katla',
+    doubleCrystals: '×2 Kristal (Reklam)',
     toMenu: 'Kampa Dön',
     reviveTitle: 'İkinci Nefes',
     reviveDesc: 'Kısa reklam izleyip +1 can kazan ve bu dalgayı tekrar dene?',
     reviveBtn: 'Diril (+1 Can)',
     giveUpBtn: 'Seferi Bitir',
-    adReroll: 'Yenile 0g',
+    adReroll: 'Reklam: Yenile',
     adGold: '+8 Altın',
     synergyActive: 'Sinerji',
     toastMerge: 'Eşya seviyesi yükseldi',
     toastNeedItem: 'Çantaya en az bir eşya koy',
+    toastAdUnavailable: 'Reklam şu an kullanılamıyor',
     toastDoubled: 'Ödül ikiye katlandı',
     toastUpgraded: 'Geliştirildi',
     toastWin: 'Zafer',
@@ -327,18 +366,18 @@ const STRINGS = {
     toastNoGold: 'Yeterli altın yok',
     toastExpanded: 'Çanta genişletildi',
     toastSold: 'Satıldı:',
-    toastCantSellLast: 'Son eşyanı satamazsın',
+    toastCantSellLast: 'Savaşmak için eşya lazım — yenisini alamazsın',
     tutSkip: 'Geç',
     tutNext: 'İleri',
     tutDone: 'Tamam',
     tut1Title: 'Kahramanın Çantası',
-    tut1Text: 'Çantadaki eşyalar savaşta zamanlayıcıyla otomatik çalışır. Eşyaları dilediğin yuvaya sürükle.',
+    tut1Text: 'Çantadaki eşyalar savaşta otomatik çalışır. Eşyaları dilediğin yuvaya sürükle.',
     tut2Title: 'Tüccar Tezgahı',
-    tut2Text: 'Altınla yeni ekipman al. Özelliklerini görmek için fareyle üzerine gel veya basılı tut.',
+    tut2Text: 'Altınla eşya al. Özelliklerini görmek için üzerine gel veya basılı tut.',
     tut3Title: 'Birleştirme ve Sinerji',
-    tut3Text: 'İki aynı eşyayı üst üste sürükleyip L5 seviyesine kadar yükselt. Komşu yuvalar birbirini güçlendirir.',
+    tut3Text: 'Aynı iki eşyayı birleştirip Sv.5’e yükselt. Komşu yuvalar sinerji verir.',
     tut4Title: 'Kemer, Satış ve Savaş',
-    tut4Text: 'Yedekleri kemerde tut, fazlalıkları %50 altına sat. Hazır olduğunda «Savaş» tuşuna bas.',
+    tut4Text: 'Yedekleri kemerde tut, fazlalıkları %50 fiyatına sat. Hazırsan «Savaş»a bas.',
     tut5Title: 'Ebedi Dönüş',
     tut5Text: 'Yolun 4 diyardan geçer: Han, Mahzen, Karanlık Orman ve Kale. 20. dalgadan sonra döngü yeni bir Turda daha güçlü düşmanlar ve daha büyük ödüllerle devam eder. İyi oyunlar!',
     tutStart: 'Başla!',
@@ -346,11 +385,11 @@ const STRINGS = {
     loopBonusPower: 'Hasar, Zırh ve İyileşme',
     loopBonusHp: 'Kahraman Maks. Can',
     loopBonusGold: 'Tur ödülü ve canlar yenilendi',
-    loopBonusShop2: 'Dükkanda artık sıkça L2 eşya çıkar',
-    loopBonusShop3: 'Dükkanda en az L2 ve L3 şansı açıldı',
+    loopBonusShop2: 'Dükkanda artık sıkça Sv.2 eşya çıkar',
+    loopBonusShop3: 'Dükkanda en az Sv.2 ve Sv.3 şansı açıldı',
     loopBannerBtn: 'Yola Devam Et',
     modModalTitle: 'Diyar Armağanı',
-    modModalSub: 'Bölge temizlendi — bu sefer için 1 güçlendirme seç',
+    modModalSub: 'Diyar temizlendi — bu sefer için 1 güçlendirme seç',
     modPickBtn: 'Seç',
     modToastPicked: 'Güçlendirme:',
     modBarLabel: 'Armağanlar',
@@ -375,31 +414,31 @@ const ITEM_TEXT: Record<Lang, Record<ItemId, { name: string; syn: string }>> = {
     sword: { name: 'Меч', syn: '+20% урона за соседний Щит или Меч' },
     dagger: { name: 'Кинжал', syn: '-10% КД (до -40%) за соседний Кинжал или Посох' },
     axe: { name: 'Топор', syn: '+35% урона, если рядом нет другого оружия' },
-    shield: { name: 'Щит', syn: 'Броня в начале боя • +25% за соседнее оружие' },
+    shield: { name: 'Щит', syn: 'Броня в начале боя и по КД • +25% за соседнее оружие' },
     potion: { name: 'Зелье', syn: '+25% лечения за соседний Щит или Посох' },
     poison_staff: { name: 'Посох яда', syn: '+1 яд (макс. +3) за соседнее Зелье или Кинжал' },
     bow: { name: 'Лук', syn: '+15% шанса крита за пустую клетку рядом' },
-    power_rune: { name: 'Руна силы', syn: 'Соседям +18%×ур. к урону, броне и лечению' },
+    power_rune: { name: 'Руна силы', syn: 'Соседним оружию, щитам и зельям: +18%×Ур. (без яда и рун)' },
   },
   en: {
     sword: { name: 'Sword', syn: '+20% DMG per adjacent Shield or Sword' },
     dagger: { name: 'Dagger', syn: '-10% CD (cap -40%) per adjacent Dagger or Staff' },
     axe: { name: 'Axe', syn: '+35% DMG when no other weapon is adjacent' },
-    shield: { name: 'Shield', syn: 'Start battle with Armor • +25% per adjacent weapon' },
+    shield: { name: 'Shield', syn: 'Armor at start & on CD • +25% per adjacent weapon' },
     potion: { name: 'Potion', syn: '+25% Heal per adjacent Shield or Staff' },
     poison_staff: { name: 'Poison Staff', syn: '+1 Poison (max +3) per adjacent Potion or Dagger' },
-    bow: { name: 'Bow', syn: '+15% Crit per empty orthogonal slot' },
-    power_rune: { name: 'Power Rune', syn: 'Neighbors gain +18%×Lv DMG, Armor & Heal' },
+    bow: { name: 'Bow', syn: '+15% Crit per empty side slot' },
+    power_rune: { name: 'Power Rune', syn: 'Adjacent weapons, shields & potions: +18%×Lv (no poison/runes)' },
   },
   tr: {
     sword: { name: 'Kılıç', syn: 'Komşu her Kalkan veya Kılıç başına +%20 hasar' },
     dagger: { name: 'Hançer', syn: 'Komşu her Hançer veya Asa başına -%10 BS (maks. -%40)' },
     axe: { name: 'Balta', syn: 'Yanında başka silah yoksa +%35 hasar' },
-    shield: { name: 'Kalkan', syn: 'Savaş başında Zırh • komşu her silah için +%25' },
+    shield: { name: 'Kalkan', syn: 'Savaş başında ve BS’de Zırh • komşu her silah için +%25' },
     potion: { name: 'İksir', syn: 'Komşu her Kalkan veya Asa için +%25 iyileşme' },
     poison_staff: { name: 'Zehir Asası', syn: 'Komşu her İksir veya Hançer için +1 zehir (maks. +3)' },
     bow: { name: 'Yay', syn: 'Komşu her boş yuva için +%15 kritik şansı' },
-    power_rune: { name: 'Güç Rünü', syn: 'Komşulara +%18×Sv hasar, zırh ve iyileşme' },
+    power_rune: { name: 'Güç Rünü', syn: 'Komşu silah, kalkan ve iksirlere +%18×Sv (zehir ve rün hariç)' },
   },
 };
 
@@ -422,7 +461,7 @@ export function tUpgradeName(id: UpgradeId): string {
     },
     en: {
       max_hp: 'Vitality',
-      start_gold: 'Traveler Purse',
+      start_gold: 'Traveler’s Purse',
       dmg_mult: 'Keen Steel',
       def_mult: 'Heavy Plating',
       lucky_shop: 'Guild Favor',
@@ -432,7 +471,7 @@ export function tUpgradeName(id: UpgradeId): string {
       start_gold: 'Yolcu Kesesi',
       dmg_mult: 'Keskin Çelik',
       def_mult: 'Kalın Zırh',
-      lucky_shop: 'Lonca Torpili',
+      lucky_shop: 'Tüccar Şansı',
     },
   };
   return names[currentLang][id];
@@ -441,26 +480,26 @@ export function tUpgradeName(id: UpgradeId): string {
 export function tUpgradeDesc(id: UpgradeId, k: number): string {
   if (currentLang === 'ru') {
     switch (id) {
-      case 'max_hp': return `${100 + 15 * k} ОЗ (+15 за ур.)`;
+      case 'max_hp': return `${100 + 15 * k} ОЗ (+15 за Ур.)`;
       case 'start_gold': return `${10 + 3 * k} золота на старте (+3g)`;
       case 'dmg_mult': return `+${k * 5}% к урону оружия`;
       case 'def_mult': return `+${k * 6}% к броне и зельям`;
       case 'lucky_shop':
-        return `${k * 4}% шанс Lv.2 в лавке${k >= 3 ? ' · 1-й реролл 0g' : ' (с ур.3 — 1-й реролл 0g)'}`;
+        return `${k * 4}% шанс Ур.2 в лавке${k >= 3 ? ' · 1-е обновление 0g' : ' (с Ур.3 — 1-е обновление 0g)'}`;
     }
   }
   if (currentLang === 'tr') {
     switch (id) {
-      case 'max_hp': return `${100 + 15 * k} Maks. Can (+15/sv)`;
+      case 'max_hp': return `${100 + 15 * k} Maks. Can (+15/Sv.)`;
       case 'start_gold': return `Başlangıçta ${10 + 3 * k} altın (+3g)`;
       case 'dmg_mult': return `Silah hasarı +%${k * 5}`;
       case 'def_mult': return `Zırh ve iksir +%${k * 6}`;
       case 'lucky_shop':
-        return `Dükkanda %${k * 4} L2 şansı${k >= 3 ? ' · 1. yenileme 0g' : ' (Sv.3: 1. yenileme 0g)'}`;
+        return `Dükkanda %${k * 4} Sv.2 şansı${k >= 3 ? ' · 1. yenileme 0g' : ' (Sv.3: 1. yenileme 0g)'}`;
     }
   }
   switch (id) {
-    case 'max_hp': return `${100 + 15 * k} Max HP (+15/lv)`;
+    case 'max_hp': return `${100 + 15 * k} Max HP (+15/Lv.)`;
     case 'start_gold': return `${10 + 3 * k} starting gold (+3g)`;
     case 'dmg_mult': return `+${k * 5}% weapon damage`;
     case 'def_mult': return `+${k * 6}% armor & healing`;
@@ -533,7 +572,7 @@ const ENEMY_NAMES: Record<Lang, Record<BiomeId, { regular: string[]; boss: strin
   },
   tr: {
     tavern: {
-      regular: ['Goblin Akıncı', 'Han Kavgacısı', 'Bıçaklı Haydut', 'Ork Fedai'],
+      regular: ['Goblin Akıncı', 'Han Kavgacısı', 'Bıçaklı Haydut', 'Ork Fedaisi'],
       boss: 'Sürü Lideri',
     },
     crypt: {
@@ -744,16 +783,16 @@ export function tModifierTotalDesc(id: ModifierId, stacks: number): string {
       case 'bastion_start': return `+${n * 18}% макс. ОЗ в виде стартовой брони`;
       case 'vampiric_strikes': return `Криты лечат на ${n * 5}% макс. ОЗ`;
       case 'thorns_mail': return `Отражает ${n * 12}% атаки врага обратно (мин. 4)`;
-      case 'merchant_favor': return `+${n * 4}g за победу и -${n}g к цене реролла`;
+      case 'merchant_favor': return `+${n * 4}g за победу и -${n}g к цене обновления`;
     }
   }
   if (currentLang === 'tr') {
     switch (id) {
       case 'blood_edge': return `Tüm silah hasarına +%${n * 14}`;
       case 'iron_bulwark': return `Zırh ve iyileşmeye +%${n * 16}`;
-      case 'swift_hands': return `Tüm eşya BS’sine -%${n * 7}`;
+      case 'swift_hands': return `Tüm bekleme sürelerine -%${n * 7}`;
       case 'keen_eye': return `+%${n * 8} kritik şansı ve +${(n * 0.2).toFixed(1)}× kritik hasar`;
-      case 'venom_vial': return `Asadan +${n * 2} zehir ve başlangıçta +${n * 4} zehir`;
+      case 'venom_vial': return `Asadan +${n * 2} zehir ve savaş başında düşmana +${n * 4} zehir`;
       case 'titan_heart': return `Kahraman Maks. Canına +${n * 35}`;
       case 'bastion_start': return `Savaş başında +%${n * 18} Maks. Can kadar Zırh`;
       case 'vampiric_strikes': return `Kritik vuruşlar Maks. Canın %${n * 5}’ini yeniler`;

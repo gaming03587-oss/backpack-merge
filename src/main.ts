@@ -57,6 +57,7 @@ async function bootstrap(): Promise<void> {
   const platform = new YandexPlatform();
   await platform.init();
   initLang(platform.getLang());
+  canvas.setAttribute('aria-label', t('battleArenaLabel'));
 
   const store = new GameStore();
   store.setPersistCallback((data) => platform.saveData(data));
@@ -84,7 +85,35 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  const hasRewardedAds = (): boolean =>
+    typeof platform.hasRewardedAds === 'function' ? platform.hasRewardedAds() : true;
+  const hasLeaderboard = (): boolean =>
+    typeof platform.hasLeaderboard === 'function' ? platform.hasLeaderboard() : true;
+
+  const syncMenuBackdrop = (): void => {
+    if (store.screen === 'MENU') {
+      canvas.classList.add('visible', 'menu-bg');
+      renderer.resize();
+      if (typeof renderer.renderMenuBackdrop === 'function') {
+        renderer.renderMenuBackdrop('tavern');
+      }
+    } else if (store.screen === 'BATTLE') {
+      canvas.classList.remove('menu-bg');
+      canvas.classList.add('visible');
+    } else {
+      canvas.classList.remove('visible', 'menu-bg');
+    }
+  };
+
+  window.addEventListener('resize', () => {
+    if (store.screen === 'MENU') {
+      syncMenuBackdrop();
+    }
+  });
+
   const ui = new DomScreens(uiRoot, store, {
+    hasRewardedAds,
+    hasLeaderboard,
     onStartNewRun: () => {
       store.startNewRun();
       platform.gameplayStart();
@@ -112,6 +141,7 @@ async function bootstrap(): Promise<void> {
       if (currentSim.events.length > 0) {
         renderer.pushEvents(currentSim.events);
       }
+      canvas.classList.remove('menu-bg');
       canvas.classList.add('visible');
     },
     onToggleSpeed: () => {
@@ -120,38 +150,54 @@ async function bootstrap(): Promise<void> {
     onBackToMenu: () => {
       const fromResult = store.screen === 'RESULT';
       currentSim = null;
-      canvas.classList.remove('visible');
       platform.gameplayStop();
       platform.flushCloudSave();
       store.goToMenu();
+      syncMenuBackdrop();
       if (fromResult) {
         void platform.showInterstitial();
       }
     },
     onRewardedDoubleCrystals: async () => {
       const ok = await platform.showRewarded();
-      if (ok && store.doubleResultCrystals()) {
+      if (!ok) {
+        ui.showToast(t('toastAdUnavailable'));
+        return;
+      }
+      if (store.doubleResultCrystals()) {
         sound.playVictory();
         ui.showToast(t('toastDoubled'));
       }
     },
     onRewardedReroll: async () => {
       const ok = await platform.showRewarded();
-      if (ok && store.applyAdReroll()) {
+      if (!ok) {
+        ui.showToast(t('toastAdUnavailable'));
+        return;
+      }
+      if (store.applyAdReroll()) {
         sound.playBuy();
         ui.showToast(t('toastAdReroll'));
       }
     },
     onRewardedGold: async () => {
       const ok = await platform.showRewarded();
-      if (ok && store.applyAdGold()) {
+      if (!ok) {
+        ui.showToast(t('toastAdUnavailable'));
+        return;
+      }
+      if (store.applyAdGold()) {
         sound.playBuy();
         ui.showToast(t('toastAdGold'));
       }
     },
     onRewardedRevive: async () => {
       const ok = await platform.showRewarded();
-      if (ok && store.reviveFromDefeat()) {
+      if (!ok) {
+        ui.showToast(t('toastAdUnavailable'));
+        return;
+      }
+      if (store.reviveFromDefeat()) {
         platform.gameplayStart();
         sound.playHeal();
         ui.showToast(t('toastRevived'));
@@ -173,12 +219,11 @@ async function bootstrap(): Promise<void> {
   });
 
   store.subscribe(() => {
-    if (store.screen !== 'BATTLE') {
-      canvas.classList.remove('visible');
-    }
+    syncMenuBackdrop();
     ui.render();
   });
 
+  syncMenuBackdrop();
   ui.render();
   platform.ready();
 
@@ -285,6 +330,12 @@ async function bootstrap(): Promise<void> {
             platform.flushCloudSave();
           } else if (res.type === 'offer_revive') {
             platform.gameplayStop();
+            if (!hasRewardedAds()) {
+              sound.playDefeat();
+              store.declineRevive();
+              platform.flushCloudSave();
+              void platform.submitScore(store.save.meta.bestWave);
+            }
           } else if (res.type === 'defeat_run') {
             sound.playDefeat();
             platform.gameplayStop();
@@ -307,8 +358,15 @@ async function bootstrap(): Promise<void> {
 
 void bootstrap().catch((err) => {
   console.error('[Backpack Merge] Bootstrap failed:', err);
+  const lang = (navigator.language || 'en').toLowerCase().slice(0, 2);
+  const msg =
+    lang === 'ru' || lang === 'uk' || lang === 'be' || lang === 'kk'
+      ? 'Не удалось запустить игру. Обновите страницу.'
+      : lang === 'tr'
+        ? 'Oyun başlatılamadı. Lütfen sayfayı yenileyin.'
+        : 'Failed to start game. Please reload the page.';
   const root = document.getElementById('ui-root') ?? document.body;
-  root.textContent = 'Failed to start game. Please reload the page.';
+  root.textContent = msg;
   root.style.cssText =
     'display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;color:#f3ead8;background:#14100c;font-family:sans-serif;text-align:center;';
 });

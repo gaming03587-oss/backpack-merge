@@ -224,6 +224,14 @@ export class YandexPlatform {
     return this.ysdk?.environment?.i18n?.lang ?? null;
   }
 
+  public hasRewardedAds(): boolean {
+    return Boolean(this.ysdk?.adv?.showRewardedVideo || import.meta.env.DEV);
+  }
+
+  public hasLeaderboard(): boolean {
+    return Boolean(this.leaderboards);
+  }
+
   public ready(): void {
     try {
       this.ysdk?.features?.LoadingAPI?.ready();

@@ -1,9 +1,23 @@
 import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+function countFiles(dir) {
+  let total = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      total += countFiles(full);
+    } else if (entry.isFile()) {
+      total += 1;
+    }
+  }
+  return total;
+}
 
 const root = process.cwd();
 const distDir = resolve(root, 'dist');
+const indexPath = resolve(distDir, 'index.html');
 const zipPath = resolve(root, 'dist.zip');
 
 console.log('1/2 Building production bundle...');
@@ -14,11 +28,18 @@ if (!existsSync(distDir)) {
   process.exit(1);
 }
 
+if (!existsSync(indexPath)) {
+  console.error('dist/index.html not found! Archive root must contain index.html.');
+  process.exit(1);
+}
+
+const entryCount = countFiles(distDir);
+
 if (existsSync(zipPath)) {
   rmSync(zipPath, { force: true });
 }
 
-console.log('2/2 Packing dist.zip for Yandex Games (POSIX paths)...');
+console.log(`2/2 Packing dist.zip (${entryCount} files, POSIX paths)...`);
 if (process.platform === 'win32') {
   const psScript = [
     'Add-Type -AssemblyName System.IO.Compression',
@@ -39,4 +60,4 @@ if (process.platform === 'win32') {
 }
 
 const sizeKb = (statSync(zipPath).size / 1024).toFixed(1);
-console.log(`Done! Created dist.zip (${sizeKb} KB)`);
+console.log(`Done! Created dist.zip (${entryCount} entries, ${sizeKb} KB)`);

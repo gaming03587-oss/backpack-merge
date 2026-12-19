@@ -9,6 +9,7 @@ import {
   START_LIVES,
   getCrystalsReward,
   getEnemyStats,
+  getRerollCost,
   getStartGold,
   getUpgradeCost,
 } from '../config/balance';
@@ -652,7 +653,12 @@ export class GameStore {
   public sellItem(uid: string): ShopActionResult {
     const run = this.save.activeRun;
     if (!run) return { ok: false };
-    const res = sellPlacedItem(run, uid);
+    const rerollCost = getRerollCost(
+      run.rerollCount,
+      this.save.meta.upgrades.lucky_shop ?? 0,
+      run.modifiers,
+    );
+    const res = sellPlacedItem(run, uid, rerollCost);
     if (res.ok) {
       if (this.selectedItemUid === uid) this.selectedItemUid = null;
       this.persist();
@@ -687,15 +693,19 @@ export class GameStore {
     return null;
   }
 
-  public dropOnGridCell(uid: string, col: number, row: number): { merged?: boolean } {
+  public dropOnGridCell(
+    uid: string,
+    col: number,
+    row: number,
+  ): { merged?: boolean; changed?: boolean } {
     const run = this.save.activeRun;
-    if (!run || !isInsideGrid(col, row, run.gridTier)) return {};
+    if (!run || !isInsideGrid(col, row, run.gridTier)) return { changed: false };
 
     const src = this.detachItem(uid);
-    if (!src) return {};
+    if (!src) return { changed: false };
 
     const target = getItemAt(run.items, col, row);
-    if (target && target.uid === uid) return {};
+    if (target && target.uid === uid) return { changed: false };
 
     if (target) {
       if (canMerge(src.item, target)) {
@@ -709,7 +719,7 @@ export class GameStore {
         this.selectedItemUid = merged.uid;
         this.persist();
         this.notify();
-        return { merged: true };
+        return { merged: true, changed: true };
       }
 
       // Swap: меняем местами
@@ -729,7 +739,7 @@ export class GameStore {
       this.selectedItemUid = src.item.uid;
       this.persist();
       this.notify();
-      return {};
+      return { changed: true };
     }
 
     // Пустая клетка сетки
@@ -743,18 +753,21 @@ export class GameStore {
     this.selectedItemUid = src.item.uid;
     this.persist();
     this.notify();
-    return {};
+    return { changed: true };
   }
 
-  public dropOnBenchSlot(uid: string, benchIdx: number): { merged?: boolean } {
+  public dropOnBenchSlot(
+    uid: string,
+    benchIdx: number,
+  ): { merged?: boolean; changed?: boolean } {
     const run = this.save.activeRun;
-    if (!run || benchIdx < 0 || benchIdx >= BENCH_MAX_SLOTS) return {};
+    if (!run || benchIdx < 0 || benchIdx >= BENCH_MAX_SLOTS) return { changed: false };
 
     const src = this.detachItem(uid);
-    if (!src) return {};
+    if (!src) return { changed: false };
 
     const target = run.bench[benchIdx];
-    if (target && target.uid === uid) return {};
+    if (target && target.uid === uid) return { changed: false };
 
     if (target) {
       if (canMerge(src.item, target)) {
@@ -768,7 +781,7 @@ export class GameStore {
         this.selectedItemUid = merged.uid;
         this.persist();
         this.notify();
-        return { merged: true };
+        return { merged: true, changed: true };
       }
 
       // Swap
@@ -785,20 +798,20 @@ export class GameStore {
       this.selectedItemUid = src.item.uid;
       this.persist();
       this.notify();
-      return {};
+      return { changed: true };
     }
 
     // Пустой слот скамейки
     if (src.from === 'bench') {
-      return {};
+      return { changed: false };
     }
-    if (run.bench.length >= BENCH_MAX_SLOTS) return {};
+    if (run.bench.length >= BENCH_MAX_SLOTS) return { changed: false };
     run.items.splice(src.index, 1);
     run.bench.push({ ...src.item, col: -1, row: -1 });
     this.selectedItemUid = src.item.uid;
     this.persist();
     this.notify();
-    return {};
+    return { changed: true };
   }
 
   // === META UPGRADES ===

@@ -218,6 +218,22 @@ function drawTavern(
     ctx.stroke();
   }
 
+  // Лёгкая перспектива досок пола
+  const vanishX = w * 0.5;
+  const vanishY = wallBottom - Math.max(220, h * 0.55);
+  const plankCols = Math.max(6, Math.round(w / 96));
+  const floorSpan = Math.max(1, h - vanishY);
+  const topT = (wallBottom - vanishY) / floorSpan;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+  for (let i = -plankCols; i <= plankCols; i++) {
+    const bottomX = vanishX + i * (w / plankCols) * 1.15;
+    const topX = vanishX + (bottomX - vanishX) * topT;
+    ctx.beginPath();
+    ctx.moveTo(topX, wallBottom);
+    ctx.lineTo(bottomX, h);
+    ctx.stroke();
+  }
+
   // Отблеск очага
   const glowAlpha = 0.12 + Math.sin(elapsed * 5.2) * 0.02;
   const glow = ctx.createRadialGradient(w * 0.5, wallBottom - 10, 10, w * 0.5, floorY, w * 0.48);
@@ -225,6 +241,22 @@ function drawTavern(
   glow.addColorStop(1, 'rgba(235, 152, 58, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
+
+  // Тёплые пылинки и искры очага
+  for (let i = 0; i < 14; i++) {
+    const cycle = (elapsed * (0.11 + (i % 4) * 0.032) + i * 0.19) % 1;
+    const spread = ((i * 61) % 72) / 100 - 0.36;
+    const mx = w * (0.5 + spread) + Math.sin(elapsed * (0.85 + (i % 3) * 0.28) + i * 1.7) * 14;
+    const my = wallBottom - 6 - cycle * Math.max(90, wallBottom * 0.88);
+    const isEmber = i % 3 === 0;
+    const alpha = Math.sin(cycle * Math.PI) * (isEmber ? 0.58 : 0.3);
+    ctx.fillStyle = isEmber
+      ? `rgba(246, 192, 92, ${alpha.toFixed(3)})`
+      : `rgba(234, 154, 78, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(mx, my, isEmber ? 1.9 : 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 /* ==================== 2. ЗАБЫТЫЙ СКЛЕП ==================== */
@@ -364,6 +396,22 @@ function drawCrypt(
     ctx.stroke();
   }
 
+  // Перспективные швы каменных плит
+  const vanishX = w * 0.5;
+  const vanishY = wallBottom - Math.max(240, h * 0.6);
+  const slabCols = Math.max(6, Math.round(w / 110));
+  const floorSpan = Math.max(1, h - vanishY);
+  const topT = (wallBottom - vanishY) / floorSpan;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+  for (let i = -slabCols; i <= slabCols; i++) {
+    const bottomX = vanishX + i * (w / slabCols) * 1.1;
+    const topX = vanishX + (bottomX - vanishX) * topT;
+    ctx.beginPath();
+    ctx.moveTo(topX, wallBottom);
+    ctx.lineTo(bottomX, h);
+    ctx.stroke();
+  }
+
   // Ползущий туман у пола
   const mistShift = Math.sin(elapsed * 0.7) * 18;
   const mist = ctx.createLinearGradient(0, wallBottom - 16, 0, floorY + 26);
@@ -462,7 +510,8 @@ function drawForest(
 
   // Светлячки (детерминированный мягкий дрейф)
   for (let i = 0; i < 8; i++) {
-    const fx = ((w * (0.14 + i * 0.11)) + Math.sin(elapsed * (0.7 + i * 0.12) + i * 2) * 22) % w;
+    const rawFx = w * (0.14 + i * 0.11) + Math.sin(elapsed * (0.7 + i * 0.12) + i * 2) * 22;
+    const fx = ((rawFx % w) + w) % w;
     const fy = groundTop - 18 - (i % 4) * 22 + Math.cos(elapsed * (0.9 + i * 0.1) + i) * 10;
     const alpha = 0.25 + (Math.sin(elapsed * 2.4 + i * 1.7) + 1) * 0.26;
     ctx.fillStyle = `rgba(182, 238, 134, ${alpha.toFixed(3)})`;
