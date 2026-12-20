@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-21T00:29:51+03:00",
+  "updated_at": "2026-12-21T00:34:49+03:00",
   "project": {
     "name": "Backpack Merge",
     "titles": {
@@ -53,14 +53,14 @@
       "status": "rejected",
       "moderation_status": "rejected",
       "url": "https://s3.eponesh.com/games/35502/v4/",
-      "draft_url": "https://s3.eponesh.com/games/draft/35502/v5/",
+      "draft_url": "https://s3.eponesh.com/games/draft/35502/v6/",
       "panel_url": "https://gamepush.com/panel/projects/35502/distribution/",
-      "uploaded_version": "v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip)",
+      "uploaded_version": "v6 draft (dist.zip v16, 21.12.2026)",
       "notes": "Разработчик: Oakward Games, возраст: 6+. Дистрибуция отклонена («не соответствует минимальному качеству»), отправлена апелляция на official@gamepush.com (v4) + follow-up (draft v5). В Public Zone: 3/3 категорий, 3/10 тегов, 10/10 ключевых слов. Каналы дистрибуции не активны.",
-      "last_checked": "2026-12-21T00:07:18+03:00",
+      "last_checked": "2026-12-21T00:31:22+03:00",
       "http_status": 200,
       "last_check": {
-        "checked_at": "2026-12-21T00:07:18+03:00",
+        "checked_at": "2026-12-21T00:31:22+03:00",
         "urls": {
           "url": {
             "url": "https://s3.eponesh.com/games/35502/v4/",
@@ -68,17 +68,8 @@
             "status": 200,
             "final_url": "https://s3.eponesh.com/games/35502/v4/",
             "error": "",
-            "latency_ms": 271,
-            "checked_at": "2026-12-21T00:07:16+03:00"
-          },
-          "panel_url": {
-            "url": "https://gamepush.com/panel/projects/35502/distribution/",
-            "ok": true,
-            "status": 200,
-            "final_url": "https://gamepush.com/panel/projects/35502/distribution/",
-            "error": "",
-            "latency_ms": 449,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 88,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           },
           "draft_url": {
             "url": "https://s3.eponesh.com/games/draft/35502/v5/",
@@ -86,8 +77,17 @@
             "status": 200,
             "final_url": "https://s3.eponesh.com/games/draft/35502/v5/",
             "error": "",
-            "latency_ms": 554,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 88,
+            "checked_at": "2026-12-21T00:31:20+03:00"
+          },
+          "panel_url": {
+            "url": "https://gamepush.com/panel/projects/35502/distribution/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://gamepush.com/panel/projects/35502/distribution/",
+            "error": "",
+            "latency_ms": 316,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           }
         }
       },
@@ -174,6 +174,14 @@
           "title": "Настроены и проверены 4 IAP-товара в GamePush 35502",
           "body": "Обновлены и проверены товары на https://gamepush.com/panel/projects/35502/products (RU/EN названия, описания, цены RUB и голоса VK): starter_pack (ID 27948, 99₽ / 14 голосов), no_ads (ID 27949, 49₽ / 7 голосов), shards_small (ID 27950, 49₽ / 7 голосов), shards_large (ID 27951, 149₽ / 21 голос).",
           "source": "browser"
+        },
+        {
+          "id": "gp-evt-v6",
+          "date": "2026-12-21T00:34:49+03:00",
+          "type": "update",
+          "title": "Загружен черновик v6 (билд v16)",
+          "body": "Загружен свежий dist.zip v16 в черновик GamePush: https://s3.eponesh.com/games/draft/35502/v6/ (прод v4 не тронут). Проверено: index-BNwzq1Xr.js, 5 фонов и GraphQL 200 OK, 0 ошибок и 0 предупреждений.",
+          "source": "manual"
         }
       ]
     },
@@ -189,10 +197,10 @@
       "panel_url": "https://itch.io/game/edit/5673861",
       "uploaded_version": "dist.zip v16 (789 KB, upload ID 21682011, 21.12.2026)",
       "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280x720 (Mobile friendly + Fullscreen). Обновлено до v16 (dist.zip, upload ID 21682011, index-BNwzq1Xr.js); на live проверены все 5 фонов (200 OK, 0 ошибок). Описание EN, How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280x720 заполнены.",
-      "last_checked": "2026-12-21T00:07:18+03:00",
+      "last_checked": "2026-12-21T00:31:22+03:00",
       "http_status": 200,
       "last_check": {
-        "checked_at": "2026-12-21T00:07:18+03:00",
+        "checked_at": "2026-12-21T00:31:22+03:00",
         "urls": {
           "url": {
             "url": "https://gaming03587-oss.itch.io/backpack-merge",
@@ -200,17 +208,8 @@
             "status": 200,
             "final_url": "https://gaming03587-oss.itch.io/backpack-merge",
             "error": "",
-            "latency_ms": 1084,
-            "checked_at": "2026-12-21T00:07:16+03:00"
-          },
-          "draft_url": {
-            "url": "https://itch.io/game/summary/5673861",
-            "ok": false,
-            "status": 403,
-            "final_url": "https://itch.io/game/summary/5673861",
-            "error": "HTTP 403: Forbidden",
-            "latency_ms": 1989,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 836,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           },
           "panel_url": {
             "url": "https://itch.io/game/edit/5673861",
@@ -218,8 +217,17 @@
             "status": 403,
             "final_url": "https://itch.io/game/edit/5673861",
             "error": "HTTP 403: Forbidden",
-            "latency_ms": 2324,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 1591,
+            "checked_at": "2026-12-21T00:31:20+03:00"
+          },
+          "draft_url": {
+            "url": "https://itch.io/game/summary/5673861",
+            "ok": false,
+            "status": 403,
+            "final_url": "https://itch.io/game/summary/5673861",
+            "error": "HTTP 403: Forbidden",
+            "latency_ms": 1700,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           }
         }
       },
@@ -321,10 +329,10 @@
       "panel_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
       "uploaded_version": "v16 (GitHub Pages auto-deploy, commit 3f129cd)",
       "notes": "Company: Oakward Games. Доступность: Включено (непроверенное, по ссылке). Статус проверки ВК: Mobile=Проверка, m.web=Проверка, Web=-. ОК: не подано. ВАЖНО: iframe указывает на GitHub Pages ветки main (без фонов/классов из v14/v15) — нужно проверить, что именно видят модераторы!",
-      "last_checked": "2026-12-21T00:07:18+03:00",
+      "last_checked": "2026-12-21T00:31:22+03:00",
       "http_status": 418,
       "last_check": {
-        "checked_at": "2026-12-21T00:07:18+03:00",
+        "checked_at": "2026-12-21T00:31:22+03:00",
         "urls": {
           "url": {
             "url": "https://vk.com/app54980034",
@@ -332,8 +340,8 @@
             "status": 418,
             "final_url": "https://vk.com/app54980034",
             "error": "HTTP 418: ",
-            "latency_ms": 121,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 128,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           },
           "panel_url": {
             "url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
@@ -341,8 +349,8 @@
             "status": 418,
             "final_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
             "error": "HTTP 418: ",
-            "latency_ms": 71,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 111,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           },
           "draft_url": {
             "url": "https://gaming03587-oss.github.io/backpack-merge/",
@@ -350,8 +358,8 @@
             "status": 200,
             "final_url": "https://gaming03587-oss.github.io/backpack-merge/",
             "error": "",
-            "latency_ms": 425,
-            "checked_at": "2026-12-21T00:07:16+03:00"
+            "latency_ms": 568,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           }
         }
       },
@@ -477,10 +485,10 @@
       "panel_url": "https://games.yandex.ru/console/games/675363#draft",
       "uploaded_version": "0.16 (dist.zip v16, archive ID 15511115, 21.12.2026)",
       "notes": "Организация mmm0101 (Одобрена). Черновик v0.16 (dist.zip v16, archive ID 15511115) заполнен на 100% (RU 12/12, EN 12/12): иконка, обложка, десктопные и 4 мобильных скриншота 1080x1920, горизонтальное, вертикальное и рекламные видео. Проверено на live draft (?draft=true): v16 (index-BNwzq1Xr.js) + 5 фонов 200 OK, 0 JS-ошибок. Блокер отправки: Яндекс временно приостановил модерацию новых игр и регистрацию ЕЛС.",
-      "last_checked": "2026-12-21T00:07:18+03:00",
+      "last_checked": "2026-12-21T00:31:22+03:00",
       "http_status": 200,
       "last_check": {
-        "checked_at": "2026-12-21T00:07:18+03:00",
+        "checked_at": "2026-12-21T00:31:22+03:00",
         "urls": {
           "url": {
             "url": "https://yandex.ru/games/app/675363?draft=true",
@@ -488,8 +496,8 @@
             "status": 200,
             "final_url": "https://yandex.ru/games/app/675363?draft=true",
             "error": "",
-            "latency_ms": 113,
-            "checked_at": "2026-12-21T00:07:17+03:00"
+            "latency_ms": 143,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           },
           "draft_url": {
             "url": "https://yandex.ru/games/app/675363?draft=true&debug-mode=16",
@@ -497,8 +505,8 @@
             "status": 200,
             "final_url": "https://yandex.ru/games/app/675363?draft=true&debug-mode=16",
             "error": "",
-            "latency_ms": 122,
-            "checked_at": "2026-12-21T00:07:17+03:00"
+            "latency_ms": 110,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           },
           "panel_url": {
             "url": "https://games.yandex.ru/console/games/675363#draft",
@@ -506,8 +514,8 @@
             "status": 200,
             "final_url": "https://games.yandex.ru/console/games/675363#draft",
             "error": "",
-            "latency_ms": 65,
-            "checked_at": "2026-12-21T00:07:17+03:00"
+            "latency_ms": 178,
+            "checked_at": "2026-12-21T00:31:20+03:00"
           }
         }
       },
@@ -588,9 +596,40 @@
       "panel_url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
       "uploaded_version": "v16 Build #2 (191d932b, 1 MB, 20.12.2026)",
       "notes": "Аккаунт: mmm_company, Game ID: 258783, поток: Basic Launch. Отправлено на модерацию 20.12.2026 (AWAITING REVIEW) до праздничной паузы 21 дек – 10 янв. QA автопроверки зелёные (<50 MB, gameplayStart(), Mute audio support, LocalStorage APS, 0 QA warnings). ВАЖНО: в GamePush (35502) реклама для CrazyGames временно отключена на время Basic Launch — вернуть галочки после перехода на Full Launch.",
-      "last_checked": "",
-      "http_status": null,
-      "last_check": {},
+      "last_checked": "2026-12-21T00:31:22+03:00",
+      "http_status": 200,
+      "last_check": {
+        "checked_at": "2026-12-21T00:31:22+03:00",
+        "urls": {
+          "url": {
+            "url": "https://www.crazygames.com/preview/71b1934c-9b24-4196-9ff9-1009951512be?gameBuildId=191d932b-38c0-4b4d-9845-a00037923f17&qaTool=true&role=developer",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://www.crazygames.com/preview/71b1934c-9b24-4196-9ff9-1009951512be?gameBuildId=191d932b-38c0-4b4d-9845-a00037923f17&qaTool=true&role=developer",
+            "error": "",
+            "latency_ms": 757,
+            "checked_at": "2026-12-21T00:31:20+03:00"
+          },
+          "draft_url": {
+            "url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
+            "error": "",
+            "latency_ms": 1137,
+            "checked_at": "2026-12-21T00:31:21+03:00"
+          },
+          "panel_url": {
+            "url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
+            "error": "",
+            "latency_ms": 1133,
+            "checked_at": "2026-12-21T00:31:21+03:00"
+          }
+        }
+      },
       "checklist": [
         {
           "id": "cg-build",
@@ -1168,6 +1207,44 @@
   ],
   "analyses": [
     {
+      "id": "an-66af65d6",
+      "created_at": "2026-12-21T00:32:13+03:00",
+      "mode": "moderation_audit",
+      "platform_id": "all",
+      "model": "gemini-helium-low",
+      "custom_prompt": "Общее состояние",
+      "duration_seconds": 18.52,
+      "json_parsed": true,
+      "summary": "Общий статус релиза хороший: itch.io уже опубликован на актуальной v16, VK Games и CrazyGames (Basic Launch) находятся на модерации с зелёными автопроверками, а черновик Яндекс Игр заполнен на 100% (0.16). Главный проблемный участок — GamePush, где дистрибуция отклонена («минимальное качество»), а на рассмотрении висит старый билд v14 (как v5) без ответа на апелляцию. Яндекс Игры временно заблокированы самой площадкой (пауза модерации новых игр и ЕЛС).",
+      "score": 68,
+      "risks": [
+        "GamePush: дистрибуция уже отклонена по качеству; в апелляции фигурируют v4/v5 (из v14), тогда как актуальный билд — v16 с фиксами туториала и FTUE.",
+        "GamePush: заполненность тегов в Public Zone только 3/10, что снижает видимость и общее впечатление о карточке.",
+        "CrazyGames: заявка подана впритык к праздничной паузе (21 дек – 10 янв) — возможна задержка ответа до января; также важно не забыть вернуть рекламу в GamePush после перехода на Full Launch.",
+        "VK Games: заметка в трекере устарела (указывает на отсутствие фонов в GitHub Pages, хотя в логах уже зафиксирован деплой v15/v16); статусы HTTP 418 на vk.com и 403 на itch.io — защита/авторизация для бота, а не реальная поломка.",
+        "Яндекс Игры: внешний блокер — временная приостановка приёма новых игр и регистрации ЕЛС со стороны Яндекса."
+      ],
+      "recommendations": [
+        "В ближайшие 24 часа: загрузить актуальный dist.zip v16 в GamePush (вместо v14/v5) и отправить короткий апдейт в существующий тред official@gamepush.com (1a28fdc6df8631b9) с указанием исправленного FTUE, туториала и настроенных 4 IAP-товаров.",
+        "Дозаполнить теги в Public Zone GamePush (с 3/10 до 8–10/10) и проверить корректность работы игры внутри VK iframe (Web vs Mobile/m.web) с учётом подключённой платформы VK 54980034.",
+        "На itch.io вручную проверить и при необходимости указать AI disclosure, а также закоммитить/очистить dirty=2 в репозитории.",
+        "В ближайшие 24–48 часов: мониторить почту и кабинеты VK Games и CrazyGames; на VK после ответа по Mobile/m.web отдельно оценить подачу на Web и ОК.",
+        "По Яндекс Играм: ничего не переделывать, просто раз в 2–3 дня проверять открытие регистрации ЕЛС и приёма новых игр, чтобы сразу отправить готовый черновик 0.16."
+      ],
+      "checklist_gaps": [
+        "GamePush: не получен ответ от модерации (official@gamepush.com).",
+        "GamePush: в панель загружена v14 (v5) вместо актуальной v16; теги Public Zone заполнены только на 3/10.",
+        "itch.io: не подтверждён статус AI disclosure на странице игры.",
+        "VK Games: не получен ответ модерации (Mobile/m.web в проверке, Web и ОК не поданы); не обновлена устаревшая заметка в трекере.",
+        "Яндекс Игры: ожидание открытия регистрации ЕЛС и модерации новых игр.",
+        "CrazyGames: после одобрения Basic Launch вернуть галочки рекламы CrazyGames в GamePush (35502)."
+      ],
+      "draft_reply": "Здравствуйте!\n\nПишу в продолжение апелляции по проекту Backpack Merge (ID 35502). Мы дополнительно обновили билд до версии v16 (улучшен FTUE, исправлен туториал, добавлена аналитика), а также настроили и проверили все 4 IAP-товара (starter_pack, no_ads, shards_small, shards_large) и подключили платформу VK (App ID 54980034).\n\nАктуальная версия уже работает на itch.io (https://gaming03587-oss.itch.io/backpack-merge) и прошла автопроверки на VK Games и CrazyGames.\n\nБудем благодарны за повторное рассмотрение проекта на дистрибуцию и любую обратную связь по качеству, если потребуются доработки.\n\nС уважением,\nOakward Games",
+      "raw_text": "",
+      "raw": "",
+      "error": ""
+    },
+    {
       "id": "an-73e051bd",
       "created_at": "2026-12-20T22:58:38+03:00",
       "mode": "moderation_audit",
@@ -1212,13 +1289,14 @@
     }
   ],
   "git_info": {
-    "checked_at": "2026-12-21T00:07:19+03:00",
+    "checked_at": "2026-12-21T00:31:54+03:00",
     "repo": "C:\\Users\\dcp\\backpack-merge",
     "branch": "main",
-    "last_commit": "3f129cd feat: add GamePush funnel analytics, fix tutorial completion, and upgrade first-60s FTUE (v16) (2026-12-21 00:05:35 +0300)",
-    "dirty_count": 1,
+    "last_commit": "07f9b7f chore: update itch.io, Yandex (0.16), and VK to v16 in tracker and CONTEXT.md (2026-12-21 00:29:52 +0300)",
+    "dirty_count": 2,
     "changed_files": [
-      "M CONTEXT.md"
+      "M CONTEXT.md",
+      " M tracker/data/state.json"
     ],
     "gp_repo": "C:\\Users\\dcp\\backpack-merge-gp",
     "gp_last_commit": "1e8014a feat: audited, fixed, and polished backpack-merge-gp v15 for GamePush (2026-12-20 00:29:46 +0300)"

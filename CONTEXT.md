@@ -138,16 +138,16 @@
 <!-- TRACKER_SYNC_START -->
 ## Снимок трекера (автосинхронизация)
 
-- **Синхронизировано:** `2026-12-21T00:29:51+03:00`
-- **Последняя проверка URL:** `2026-12-21T00:07:18+03:00`
+- **Синхронизировано:** `2026-12-21T00:34:49+03:00`
+- **Последняя проверка URL:** `2026-12-21T00:31:22+03:00`
 
 | Площадка | Статус | Модерация | Чек-лист | Версия | HTTP |
 | --- | --- | --- | --- | --- | --- |
-| GamePush | `rejected` | `rejected` | 6/7 | v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip) | 200 |
+| GamePush | `rejected` | `rejected` | 6/7 | v6 draft (dist.zip v16, 21.12.2026) | 200 |
 | itch.io | `published` | `published` | 7/7 | dist.zip v16 (789 KB, upload ID 21682011, 21.12.2026) | 200 |
 | VK Games | `in_review` | `in_review` | 6/7 | v16 (GitHub Pages auto-deploy, commit 3f129cd) | 418 |
 | Яндекс Игры | `draft` | `not_submitted` | 3/4 | 0.16 (dist.zip v16, archive ID 15511115, 21.12.2026) | 200 |
-| CrazyGames | `in_review` | `in_review` | 4/5 | v16 Build #2 (191d932b, 1 MB, 20.12.2026) | — |
+| CrazyGames | `in_review` | `in_review` | 4/5 | v16 Build #2 (191d932b, 1 MB, 20.12.2026) | 200 |
 
 **Последние сборки:**
 
