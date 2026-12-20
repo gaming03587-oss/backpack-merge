@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-21T00:23:30+03:00",
+  "updated_at": "2026-12-21T00:29:51+03:00",
   "project": {
     "name": "Backpack Merge",
     "titles": {
@@ -187,8 +187,8 @@
       "url": "https://gaming03587-oss.itch.io/backpack-merge",
       "draft_url": "https://itch.io/game/summary/5673861",
       "panel_url": "https://itch.io/game/edit/5673861",
-      "uploaded_version": "dist.zip v15 (788 KB, upload ID 21680581, 20.12.2026)",
-      "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280x720 (Mobile friendly + Fullscreen). Обновлено до v15 (dist.zip, upload ID 21680581), старый v14 удалён; на live проверены все 5 фонов (200 OK, 0 ошибок). Описание EN, How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280x720 заполнены. Осталось на усмотрение автора: настройка AI generation disclosure и цены ( or donate работает).",
+      "uploaded_version": "dist.zip v16 (789 KB, upload ID 21682011, 21.12.2026)",
+      "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280x720 (Mobile friendly + Fullscreen). Обновлено до v16 (dist.zip, upload ID 21682011, index-BNwzq1Xr.js); на live проверены все 5 фонов (200 OK, 0 ошибок). Описание EN, How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280x720 заполнены.",
       "last_checked": "2026-12-21T00:07:18+03:00",
       "http_status": 200,
       "last_check": {
@@ -298,6 +298,14 @@
           "title": "Обновлён HTML5-билд до v15 (dist.zip)",
           "body": "Загружен dist.zip (788 KB, upload ID 21680581), старый backpack-merge-gp-v14.zip удалён. Проверено на live: v15 + 5 фонов 200 OK, 0 ошибок консоли.",
           "source": "manual"
+        },
+        {
+          "id": "itch-evt-v16",
+          "date": "2026-12-21T00:29:51+03:00",
+          "type": "update",
+          "title": "Обновлён HTML5-билд до v16 (dist.zip)",
+          "body": "Загружен dist.zip v16 (789 KB, upload ID 21682011, аналитика + фикс туториала + FTUE). Проверено на live: index-BNwzq1Xr.js + 5 фонов 200 OK, 0 ошибок.",
+          "source": "manual"
         }
       ]
     },
@@ -311,7 +319,7 @@
       "url": "https://vk.com/app54980034",
       "draft_url": "https://gaming03587-oss.github.io/backpack-merge/",
       "panel_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
-      "uploaded_version": "v15 via GitHub Pages (commit 76439ac, Run #3)",
+      "uploaded_version": "v16 (GitHub Pages auto-deploy, commit 3f129cd)",
       "notes": "Company: Oakward Games. Доступность: Включено (непроверенное, по ссылке). Статус проверки ВК: Mobile=Проверка, m.web=Проверка, Web=-. ОК: не подано. ВАЖНО: iframe указывает на GitHub Pages ветки main (без фонов/классов из v14/v15) — нужно проверить, что именно видят модераторы!",
       "last_checked": "2026-12-21T00:07:18+03:00",
       "http_status": 418,
@@ -467,8 +475,8 @@
       "url": "https://yandex.ru/games/app/675363?draft=true",
       "draft_url": "https://yandex.ru/games/app/675363?draft=true&debug-mode=16",
       "panel_url": "https://games.yandex.ru/console/games/675363#draft",
-      "uploaded_version": "dist.zip v15 (версия 0.15, archive 15510299)",
-      "notes": "Организация mmm0101 (Одобрена). Черновик v0.15 (dist.zip, archive ID 15510299) заполнен на 100% (RU 12/12, EN 12/12): иконка, обложка, десктопные и 4 мобильных скриншота 1080x1920, горизонтальное, вертикальное и рекламные видео. Проверено на live draft (?draft=true): v15 + 5 фонов 200 OK, GamePush (x-platform: YANDEX) 200 OK, 0 JS-ошибок. Блокер отправки: Яндекс временно приостановил модерацию новых игр и регистрацию ЕЛС.",
+      "uploaded_version": "0.16 (dist.zip v16, archive ID 15511115, 21.12.2026)",
+      "notes": "Организация mmm0101 (Одобрена). Черновик v0.16 (dist.zip v16, archive ID 15511115) заполнен на 100% (RU 12/12, EN 12/12): иконка, обложка, десктопные и 4 мобильных скриншота 1080x1920, горизонтальное, вертикальное и рекламные видео. Проверено на live draft (?draft=true): v16 (index-BNwzq1Xr.js) + 5 фонов 200 OK, 0 JS-ошибок. Блокер отправки: Яндекс временно приостановил модерацию новых игр и регистрацию ЕЛС.",
       "last_checked": "2026-12-21T00:07:18+03:00",
       "http_status": 200,
       "last_check": {
@@ -556,6 +564,14 @@
           "type": "update",
           "title": "Карточка черновика добита до 100% (RU/EN 12/12)",
           "body": "Загружены 4 непрозрачных мобильных скриншота 1080x1920, вертикальное видео геймплея (video_1080x1920.mp4) и рекламные видео. Черновик сохранён с 0 предупреждениями валидатора.",
+          "source": "manual"
+        },
+        {
+          "id": "ya-evt-v16",
+          "date": "2026-12-21T00:29:51+03:00",
+          "type": "update",
+          "title": "Черновик обновлён до v16 (версия 0.16)",
+          "body": "Загружен свежий dist.zip v16 (archive ID 15511115), версия 0.15 -> 0.16. RU/EN 100% (12/12), 0 предупреждений, проверено на ?draft=true (index-BNwzq1Xr.js, 0 JS-ошибок).",
           "source": "manual"
         }
       ]
