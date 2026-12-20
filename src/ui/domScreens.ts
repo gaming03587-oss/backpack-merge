@@ -1,4 +1,4 @@
-import { formatLoopNumeral, getBiomeForWave, getLoopNumber } from '../config/biomes';
+import { formatLoopNumeral, getBiomeForWave, getLoopNumber, type BiomeId } from '../config/biomes';
 import { sound } from '../audio/sound';
 import {
   BENCH_MAX_SLOTS,
@@ -14,18 +14,23 @@ import {
   getUpgradeCost,
   scaleItemValue,
 } from '../config/balance';
-import { ITEMS } from '../config/items';
+import { HERO_CLASS_ORDER, HERO_CLASSES, getHeroClass } from '../config/heroes';
+import { ITEMS, isArmor, isHeal } from '../config/items';
 import {
   MODIFIERS,
   MODIFIER_ORDER,
   aggregateModifiers,
   getModifierCount,
 } from '../config/modifiers';
+import { CRAFT_RECIPES } from '../config/recipes';
 import {
   getLang,
   t,
   tBiomeName,
   tEnemyName,
+  tHeroName,
+  tHeroPerk,
+  tHeroTitle,
   tItemName,
   tItemSynergy,
   tModifierDesc,
@@ -37,15 +42,106 @@ import {
   toggleLang,
 } from '../i18n';
 import type { GameStore } from '../state/store';
-import type { LeaderboardEntry } from '../platform/gamepush';
-import { canMerge, computeItemStats, getOrthogonalInfo } from '../systems/grid';
-import type { ItemId, ModifierId, PlacedItem } from '../types';
+import type { IapCatalogItem, LeaderboardEntry } from '../platform/gamepush';
+import type { BattleSimulation } from '../systems/battleEngine';
+import {
+  canCraft,
+  canMerge,
+  clampAnchor,
+  computeItemStats,
+  getItemAt,
+  getItemFootprint,
+  getItemSize,
+  getOrthogonalInfo,
+} from '../systems/grid';
+import type { HeroClassId, IapProductId, ItemId, ModifierId, PlacedItem } from '../types';
+import { getItemArtSvg } from './itemArt';
+
+const MIN_ITEM_COST = Math.min(...Object.values(ITEMS).map((i) => i.shopCost));
+
+function getPrepFoeSvg(biome: BiomeId, isBoss: boolean, wave: number): string {
+  const slot = (Math.max(1, wave) - 1) % 5;
+  const arch =
+    biome === 'tavern'
+      ? slot === 1 || slot === 3
+        ? 'brute'
+        : 'goblin'
+      : biome === 'crypt'
+        ? slot === 2
+          ? 'demon'
+          : 'skeleton'
+        : biome === 'forest'
+          ? slot === 1
+            ? 'brute'
+            : slot === 2
+              ? 'demon'
+              : 'goblin'
+          : slot === 1 || slot === 3
+            ? 'brute'
+            : 'demon';
+
+  const bg =
+    biome === 'tavern'
+      ? '#2f2217'
+      : biome === 'crypt'
+        ? '#182430'
+        : biome === 'forest'
+          ? '#16291e'
+          : '#2d1417';
+  const rim = isBoss ? '#e5b54f' : '#6e563b';
+  const crown = isBoss
+    ? '<path d="M11 12L14 5l5 4.5L22 4l3 5.5L30 5l3 7z" fill="#e5b54f" stroke="#160d07" stroke-width="1.3" stroke-linejoin="round"/>'
+    : '';
+
+  let silhouette = '';
+  if (arch === 'skeleton') {
+    silhouette = `
+      <path d="M13 39c1-7 4-11 9-11s8 4 9 11" fill="#2c3947" stroke="#160d07" stroke-width="1.6"/>
+      <path d="M14 20c0-5.5 3.6-9 8-9s8 3.5 8 9c0 3-1.4 5-2.6 5.8V29h-10.8v-3.2C15.4 25 14 23 14 20z" fill="#d8e0e6" stroke="#160d07" stroke-width="1.6" stroke-linejoin="round"/>
+      <ellipse cx="18.5" cy="20" rx="2.6" ry="2.2" fill="#0d151d"/>
+      <ellipse cx="25.5" cy="20" rx="2.6" ry="2.2" fill="#0d151d"/>
+      <circle cx="18.7" cy="20" r="1.2" fill="#5cf2ff"/>
+      <circle cx="25.3" cy="20" r="1.2" fill="#5cf2ff"/>
+      <path d="M21 23l1-1.6 1 1.6z" fill="#0d151d"/>
+    `;
+  } else if (arch === 'demon') {
+    silhouette = `
+      <path d="M14 15L8 7l8 4M30 15l6-8-8 4" fill="#c99636" stroke="#160d07" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M12 39c1.2-7.5 4.5-11 10-11s8.8 3.5 10 11" fill="#5a1820" stroke="#160d07" stroke-width="1.6"/>
+      <circle cx="22" cy="21" r="8.5" fill="#3a1a21" stroke="#160d07" stroke-width="1.6"/>
+      <polygon points="15.5,19 20.5,20.5 16.5,22" fill="#ff9e33"/>
+      <polygon points="28.5,19 23.5,20.5 27.5,22" fill="#ff9e33"/>
+    `;
+  } else if (arch === 'brute') {
+    silhouette = `
+      <path d="M9 39c1.5-8 5.5-12 13-12s11.5 4 13 12" fill="#46663c" stroke="#160d07" stroke-width="1.6"/>
+      <circle cx="22" cy="21" r="9" fill="#5f8a52" stroke="#160d07" stroke-width="1.6"/>
+      <path d="M15 26l2.5-4 2 4M29 26l-2.5-4-2 4" fill="#f0e6cc" stroke="#160d07" stroke-width="1.1"/>
+      <rect x="16" y="18.5" width="4.2" height="2.4" rx="1" fill="#ff9c33"/>
+      <rect x="23.8" y="18.5" width="4.2" height="2.4" rx="1" fill="#ff9c33"/>
+    `;
+  } else {
+    silhouette = `
+      <path d="M15 19L5 13l9 11M29 19l10-6-9 11" fill="#73994b" stroke="#160d07" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M13 39c1.2-7 4-10.5 9-10.5s7.8 3.5 9 10.5" fill="#634022" stroke="#160d07" stroke-width="1.6"/>
+      <ellipse cx="22" cy="21.5" rx="8.5" ry="7.8" fill="#7ca651" stroke="#160d07" stroke-width="1.6"/>
+      <polygon points="15.5,19.5 20.5,21 16.5,22.5" fill="#ffd04d"/>
+      <polygon points="28.5,19.5 23.5,21 27.5,22.5" fill="#ffd04d"/>
+      <path d="M18.5 25.5l1.5 2 2-1.2 2 1.2 1.5-2" fill="none" stroke="#160d07" stroke-width="1.3" stroke-linejoin="round"/>
+    `;
+  }
+
+  return `<svg class="foe-portrait${isBoss ? ' is-boss' : ''}" viewBox="0 0 44 44" aria-hidden="true">
+    <rect x="2" y="2" width="40" height="40" rx="8" fill="${bg}" stroke="${rim}" stroke-width="2.2"/>
+    ${silhouette}
+    ${crown}
+  </svg>`;
+}
 
 type UiIconName =
   | 'coin'
   | 'shard'
   | 'heart'
-  | 'heart_empty'
   | 'shield_hp'
   | 'swords'
   | 'crown'
@@ -56,7 +152,11 @@ type UiIconName =
   | 'sound_on'
   | 'sound_off'
   | 'trophy'
-  | 'skull';
+  | 'skull'
+  | 'gem_bag'
+  | 'no_ads'
+  | 'lock_open'
+  | 'lock_closed';
 
 export function uiIcon(name: UiIconName, large = false): string {
   const cls = large ? 'ui-ico ui-ico-lg' : 'ui-ico';
@@ -67,8 +167,6 @@ export function uiIcon(name: UiIconName, large = false): string {
       return `<svg class="${cls}" viewBox="0 0 20 20"><polygon points="10,2 16,9 10,18 4,9" fill="#6fb3d2" stroke="#b9e2f5" stroke-width="1.2"/><polygon points="10,2 13,9 10,18" fill="#4b8dab" opacity="0.55"/></svg>`;
     case 'heart':
       return `<svg class="${cls}" viewBox="0 0 20 20"><path d="M10 17.2S3 12.6 3 7.3A3.9 3.9 0 0 1 10 4.9a3.9 3.9 0 0 1 7 2.4c0 5.3-7 9.9-7 9.9z" fill="currentColor"/></svg>`;
-    case 'heart_empty':
-      return `<svg class="${cls}" viewBox="0 0 20 20"><path d="M10 17.2S3 12.6 3 7.3A3.9 3.9 0 0 1 10 4.9a3.9 3.9 0 0 1 7 2.4c0 5.3-7 9.9-7 9.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
     case 'shield_hp':
       return `<svg class="${cls}" viewBox="0 0 20 20"><path d="M10 2.5L4 5v5c0 4.2 2.6 6.9 6 8 3.4-1.1 6-3.8 6-8V5l-6-2.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 6.5v6M7 9.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
     case 'swords':
@@ -91,71 +189,19 @@ export function uiIcon(name: UiIconName, large = false): string {
       return `<svg class="${cls}" viewBox="0 0 20 20"><path d="M6 3h8v5a4 4 0 0 1-8 0V3zM6 5H3.5a2 2 0 0 0 2 3M14 5h2.5a2 2 0 0 1-2 3M10 12v4M7 16h6" fill="none" stroke="#e5b54f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     case 'skull':
       return `<svg class="${cls}" viewBox="0 0 20 20"><path d="M10 3a6 6 0 0 0-6 6c0 2.2 1.1 4 2.8 5v2.5h6.4V14c1.7-1 2.8-2.8 2.8-5a6 6 0 0 0-6-6z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="7.8" cy="9.5" r="1.2" fill="currentColor"/><circle cx="12.2" cy="9.5" r="1.2" fill="currentColor"/></svg>`;
+    case 'gem_bag':
+      return `<svg class="${cls}" viewBox="0 0 20 20"><path d="M4.5 7.5h11l-.9 8.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8l-.9-8.2z" fill="none" stroke="#e5b54f" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.2 7.5V6a2.8 2.8 0 0 1 5.6 0v1.5" fill="none" stroke="#e5b54f" stroke-width="1.6" stroke-linecap="round"/><polygon points="10,9.7 12.4,12.5 10,15.5 7.6,12.5" fill="#6fb3d2"/></svg>`;
+    case 'no_ads':
+      return `<svg class="${cls}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="#e5b54f" stroke-width="1.6"/><polygon points="8.2,7.2 13,10 8.2,12.8" fill="currentColor" opacity="0.6"/><line x1="4.8" y1="15.2" x2="15.2" y2="4.8" stroke="#e0534b" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    case 'lock_open':
+      return `<svg class="${cls}" viewBox="0 0 20 20"><rect x="4.5" y="9.5" width="11" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9.5V6.5a3 3 0 0 1 5.6-1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+    case 'lock_closed':
+      return `<svg class="${cls}" viewBox="0 0 20 20"><rect x="4.5" y="9.5" width="11" height="7.5" rx="2" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.6"/><path d="M7 9.5V6.5a3 3 0 0 1 6 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
   }
 }
 
 export function getItemSvg(defId: ItemId): string {
-  switch (defId) {
-    case 'sword':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <polygon points="52,10 46,11 21,36 28,43 53,18" fill="#d9e0e8" stroke="#1a120b" stroke-width="2" stroke-linejoin="round"/>
-        <polygon points="52,10 53,18 28,43 25,40" fill="#9aa7b8"/>
-        <path d="M16 33l15 15-3.5 3.5-15-15z" fill="#d9a441" stroke="#1a120b" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M18 46l-7 7" stroke="#1a120b" stroke-width="9" stroke-linecap="round"/>
-        <path d="M18 46l-7 7" stroke="#6e4726" stroke-width="5.5" stroke-linecap="round"/>
-        <circle cx="10" cy="54" r="3.2" fill="#d9a441" stroke="#1a120b" stroke-width="1.6"/>
-      </svg>`;
-    case 'dagger':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <polygon points="48,14 40,17 24,35 30,41 47,24" fill="#cfdbe6" stroke="#1a120b" stroke-width="2" stroke-linejoin="round"/>
-        <polygon points="48,14 47,24 30,41 27,38" fill="#8b9dad"/>
-        <path d="M21 35l9 9" stroke="#1a120b" stroke-width="8" stroke-linecap="round"/>
-        <path d="M21 35l9 9" stroke="#c99636" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M22 42l-8 8" stroke="#1a120b" stroke-width="8.5" stroke-linecap="round"/>
-        <path d="M22 42l-8 8" stroke="#593a22" stroke-width="5" stroke-linecap="round"/>
-      </svg>`;
-    case 'axe':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <path d="M16 52L45 14" stroke="#1a120b" stroke-width="9" stroke-linecap="round"/>
-        <path d="M16 52L45 14" stroke="#7a4f2b" stroke-width="5.5" stroke-linecap="round"/>
-        <path d="M35 14c12 1 19 9 18 19-8-2-15-5-21-12l3-7z" fill="#cfd8e3" stroke="#1a120b" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M49 23c2 3 3 7 4 10-4-1-8-3-12-6l8-4z" fill="#95a3b3"/>
-        <path d="M33 21c-6 3-11 3-15 0 3-6 8-9 16-8l-1 8z" fill="#8e9cab" stroke="#1a120b" stroke-width="1.8" stroke-linejoin="round"/>
-      </svg>`;
-    case 'shield':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <path d="M32 8L13 15v17c0 13 8 22 19 26 11-4 19-13 19-26V15L32 8z" fill="#426b94" stroke="#c7d3e0" stroke-width="3"/>
-        <path d="M32 8v50c11-4 19-13 19-26V15L32 8z" fill="#2e4f70" opacity="0.6"/>
-        <circle cx="32" cy="30" r="6" fill="#d9a441" stroke="#f2d28b" stroke-width="1.5"/>
-      </svg>`;
-    case 'potion':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <rect x="26" y="9" width="12" height="7" rx="2" fill="#b5834d"/>
-        <path d="M25 16h14v5l9 16c3 6-1 15-9 15H25c-8 0-12-9-9-15l9-16v-5z" fill="#b83737" stroke="#e8c8c8" stroke-width="2.4"/>
-        <path d="M21 37h22c2 5-1 12-7 12H27c-6 0-8-7-6-12z" fill="#e04f4f"/>
-        <circle cx="26" cy="39" r="2.5" fill="#ffb8b8"/>
-      </svg>`;
-    case 'poison_staff':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <path d="M16 54L41 21" stroke="#6b4628" stroke-width="5.5" stroke-linecap="round"/>
-        <path d="M36 22c-2-6 3-13 10-12 6 1 9 8 5 14-3 4-9 4-15-2z" fill="#4ca854" stroke="#b9f0be" stroke-width="2.2"/>
-        <circle cx="45" cy="15" r="2.5" fill="#d8ffdc"/>
-      </svg>`;
-    case 'bow':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <path d="M19 11c21 5 28 36 8 43" fill="none" stroke="#1a120b" stroke-width="8.5" stroke-linecap="round"/>
-        <path d="M19 11c21 5 28 36 8 43" fill="none" stroke="#9e6734" stroke-width="5" stroke-linecap="round"/>
-        <line x1="19" y1="11" x2="27" y2="54" stroke="#d8cfc0" stroke-width="1.8"/>
-        <line x1="14" y1="34" x2="50" y2="25" stroke="#1a120b" stroke-width="5.8" stroke-linecap="round"/>
-        <line x1="14" y1="34" x2="50" y2="25" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/>
-        <polygon points="53,24 46,22 48,29" fill="#d9e0e8" stroke="#1a120b" stroke-width="1.5" stroke-linejoin="round"/>
-      </svg>`;
-    case 'power_rune':
-      return `<svg class="item-svg" viewBox="0 0 64 64">
-        <polygon points="32,7 51,24 45,53 19,53 13,24" fill="#4f3961" stroke="#bda0d6" stroke-width="2.5"/>
-        <path d="M32 17v28M23 26l9-9 9 9M24 38l8 7 8-7" fill="none" stroke="#e5b54f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>`;
-  }
+  return getItemArtSvg(defId);
 }
 
 export function getModifierSvg(id: ModifierId): string {
@@ -195,41 +241,14 @@ export interface DomUiCallbacks {
   onRewardedRevive: () => void;
   onDeclineRevive: () => void;
   onOpenLeaderboard: () => Promise<LeaderboardEntry[]>;
-  hasRewardedAds?: () => boolean;
-  hasLeaderboard?: () => boolean;
-}
-
-const MIN_ITEM_COST = Math.min(...Object.values(ITEMS).map((i) => i.shopCost));
-
-function menuCrestSvg(): string {
-  return `<svg class="menu-crest" viewBox="0 0 112 92" aria-hidden="true">
-    <defs>
-      <radialGradient id="crestGlow" cx="50%" cy="54%" r="50%">
-        <stop offset="0%" stop-color="#e5b54f" stop-opacity="0.34"/>
-        <stop offset="100%" stop-color="#e5b54f" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="crestLeather" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#8a5429"/>
-        <stop offset="100%" stop-color="#4e2c14"/>
-      </linearGradient>
-    </defs>
-    <circle cx="56" cy="48" r="44" fill="url(#crestGlow)"/>
-    <g transform="rotate(-36 56 48)">
-      <polygon points="56,10 61,18 60,54 52,54 51,18" fill="#d9e0e8" stroke="#1a120b" stroke-width="2" stroke-linejoin="round"/>
-      <polygon points="56,10 60,54 56,54" fill="#9aa7b8"/>
-    </g>
-    <g transform="rotate(36 56 48)">
-      <polygon points="56,10 61,18 60,54 52,54 51,18" fill="#d9e0e8" stroke="#1a120b" stroke-width="2" stroke-linejoin="round"/>
-      <polygon points="56,10 60,54 56,54" fill="#9aa7b8"/>
-    </g>
-    <path d="M56 16L86 26v20c0 16-12 28-30 34-18-6-30-18-30-34V26L56 16z" fill="rgba(42,30,20,0.94)" stroke="#e5b54f" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M36 37h40a7 7 0 0 1 7 7v19a8 8 0 0 1-8 8H37a8 8 0 0 1-8-8V44a7 7 0 0 1 7-7z" fill="url(#crestLeather)" stroke="#1a120b" stroke-width="2.4"/>
-    <path d="M44 37v-6a12 12 0 0 1 24 0v6" fill="none" stroke="#c99636" stroke-width="4" stroke-linecap="round"/>
-    <path d="M29 50h54" stroke="#1a120b" stroke-width="2.2"/>
-    <path d="M29 50h54" stroke="#d9a441" stroke-width="1.2" opacity="0.65"/>
-    <rect x="50" y="46" width="12" height="13" rx="2.5" fill="#e5b54f" stroke="#1a120b" stroke-width="2"/>
-    <circle cx="56" cy="52.5" r="2" fill="#4e2c14"/>
-  </svg>`;
+  isRewardedAvailable: () => boolean;
+  isLeaderboardAvailable: () => boolean;
+  isPaymentsAvailable: () => boolean;
+  onFetchIapCatalog: () => Promise<IapCatalogItem[]>;
+  onPurchaseIap: (id: IapProductId) => Promise<boolean>;
+  onRestoreIap: () => Promise<number>;
+  onLangChanged: (lang: string) => void;
+  onMuteChanged: (muted: boolean) => void;
 }
 
 function escapeHtml(text: string): string {
@@ -263,39 +282,43 @@ export class DomScreens {
   private leaderboardLoading = false;
   private leaderboardEntries: LeaderboardEntry[] = [];
   private lbRequestId = 0;
+  private iapOpen = false;
+  private iapLoading = false;
+  private iapProducts: IapCatalogItem[] = [];
+  private iapRequestId = 0;
+  private iapBusyId: IapProductId | 'restore' | null = null;
+  private recipesOpen = false;
+  private lastMergedUid: string | null = null;
+  private lastTriggerTimers = new Map<string, number>();
+  private dockEls = new Map<string, { tile: HTMLElement; mask: HTMLElement | null }>();
 
   private readonly onWindowBlur = (): void => {
     this.cancelActiveDrag();
   };
 
   private readonly onWindowKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      if (this.leaderboardOpen && this.store.screen === 'MENU') {
+    if (e.key !== 'Escape') return;
+    if (this.store.screen === 'MENU') {
+      if (this.iapOpen && !this.iapBusyId) {
+        sound.playClick();
+        this.iapOpen = false;
+        this.render();
+      } else if (this.leaderboardOpen) {
         sound.playClick();
         this.leaderboardOpen = false;
         this.render();
-      } else if (this.store.tutorialStep !== null && this.store.screen === 'PREP') {
+      }
+    } else if (this.store.screen === 'PREP') {
+      if (this.recipesOpen) {
+        sound.playClick();
+        this.recipesOpen = false;
+        this.render();
+      } else if (this.store.tutorialStep !== null) {
         sound.playClick();
         this.store.skipTutorial();
       }
     }
   };
-
-  private hasRewardedAds(): boolean {
-    return this.callbacks.hasRewardedAds ? this.callbacks.hasRewardedAds() : true;
-  }
-
-  private hasLeaderboard(): boolean {
-    return this.callbacks.hasLeaderboard ? this.callbacks.hasLeaderboard() : true;
-  }
-
-  private pulseItemPop(uid: string | null | undefined): void {
-    if (!uid) return;
-    const el = this.root.querySelector<HTMLElement>(`.item-card[data-uid="${uid}"]`);
-    if (el) {
-      el.classList.add('pop-in');
-    }
-  }
 
   constructor(root: HTMLElement, store: GameStore, callbacks: DomUiCallbacks) {
     this.root = root;
@@ -312,21 +335,26 @@ export class DomScreens {
     window.removeEventListener('keydown', this.onWindowKeydown);
   }
 
+  public hasActiveDrag(): boolean {
+    return this.activeDrag !== null;
+  }
+
   private cancelActiveDrag(): void {
     if (this.dragCleanup) {
       this.dragCleanup();
       return;
     }
-    if (this.activeDrag) {
-      this.activeDrag.sourceEl.classList.remove('dragging-source');
-      this.activeDrag.ghost?.remove();
-      this.activeDrag = null;
-    }
+    if (!this.activeDrag) return;
+    this.activeDrag.sourceEl.classList.remove('dragging-source');
+    this.activeDrag.ghost?.remove();
+    this.activeDrag = null;
+    this.resetSellZonePreview();
     this.clearDropHighlights();
+    this.clearMergeCandidates();
   }
 
   public showToast(text: string): void {
-    document.querySelectorAll('.toast').forEach((n) => n.remove());
+    document.querySelectorAll('.toast').forEach((old) => old.remove());
     const el = document.createElement('div');
     el.className = 'toast';
     el.setAttribute('role', 'status');
@@ -341,8 +369,8 @@ export class DomScreens {
     this.hideShopTooltip();
     const wave = this.store.save.activeRun?.wave ?? 1;
     const biome = getBiomeForWave(wave);
-    document.body.className = biome.cssClass;
     const screen = this.store.screen;
+    document.body.className = `${biome.cssClass}${screen === 'BATTLE' ? ' in-battle' : ''}`;
     this.root.classList.toggle('battle-mode', screen === 'BATTLE' && !this.store.pendingRevive);
 
     if (screen === 'MENU') {
@@ -369,12 +397,14 @@ export class DomScreens {
 
   private bindUtilityButtons(): void {
     this.root.querySelector('[data-action="toggle-mute"]')?.addEventListener('click', () => {
-      sound.toggleMute();
+      const muted = sound.toggleMute();
+      this.callbacks.onMuteChanged(muted);
       this.render();
     });
     this.root.querySelector('[data-action="toggle-lang"]')?.addEventListener('click', () => {
       sound.playClick();
-      toggleLang();
+      const lang = toggleLang();
+      this.callbacks.onLangChanged(lang);
       this.render();
     });
   }
@@ -389,33 +419,58 @@ export class DomScreens {
       const cost = getUpgradeCost(id, lvl);
       const canBuy = !isMax && meta.crystals >= cost;
 
+      const pct = Math.round((lvl / def.maxLevel) * 100);
       return `
-        <div class="upgrade-row">
+        <div class="upgrade-row${isMax ? ' is-max' : ''}">
           <div class="upgrade-info">
             <div class="upgrade-name">
               <span>${tUpgradeName(id)}</span>
-              <span class="upgrade-lvl">${t('lvl')} ${lvl}/${def.maxLevel}</span>
+              <span class="upgrade-lvl">${lvl}/${def.maxLevel}</span>
             </div>
             <div class="upgrade-desc">${tUpgradeDesc(id, lvl)}</div>
+            <div class="upgrade-track" aria-hidden="true"><div class="upgrade-fill" style="width:${pct}%"></div></div>
           </div>
-          <button class="btn btn-sm ${canBuy ? 'btn-forest' : ''}" data-upgrade="${id}" ${canBuy ? '' : 'disabled'}>
+          <button class="btn btn-sm upgrade-buy-btn ${canBuy ? 'btn-forest' : ''}" data-upgrade="${id}" ${canBuy ? '' : 'disabled'}>
             ${isMax ? t('max') : `${uiIcon('shard')} ${cost}`}
           </button>
         </div>
       `;
     }).join('');
 
-    const showLbBtn = this.hasLeaderboard();
-    const inertAttr = this.leaderboardOpen ? ' inert' : '';
+    const selectedHero = getHeroClass(meta.selectedHero).id;
+    const heroCardsHtml = HERO_CLASS_ORDER.map((hid) => {
+      const hdef = HERO_CLASSES[hid];
+      const active = hid === selectedHero ? ' is-selected' : '';
+      return `
+        <button type="button" class="hero-card${active}" data-select-hero="${hid}" style="--hero-accent:${hdef.accentColor}">
+          <div class="hero-card-head">
+            <span class="hero-card-name">${tHeroName(hid)}</span>
+            <span class="hero-card-title">${tHeroTitle(hid)}</span>
+          </div>
+          <div class="hero-card-perk">${tHeroPerk(hid)}</div>
+        </button>
+      `;
+    }).join('');
+
+    const menuInertAttr = this.iapOpen || this.leaderboardOpen ? ' inert' : '';
     this.root.innerHTML = `
-      <div class="menu-screen">
-        <div class="menu-topbar"${inertAttr}>
+      <div class="menu-screen" data-drawn="1" style="background-image: url('./assets/bg/menu_cover.jpg');">
+        <div class="menu-scrim" aria-hidden="true"></div>
+        <div class="menu-embers" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="menu-topbar"${menuInertAttr}>
           <div class="menu-ledger">
             <span class="ledger-item">${uiIcon('trophy')} ${t('bestRecord')}: <strong>${t('wave')} ${meta.bestWave}</strong></span>
           </div>
           <div class="menu-top-controls">
             ${
-              showLbBtn
+              this.callbacks.isPaymentsAvailable()
+                ? `<button class="btn btn-ghost btn-shop-top interactive" data-action="open-iap" aria-label="${t('iapTitle')}">${uiIcon('gem_bag')} <span>${t('iapBtn')}</span></button>`
+                : ''
+            }
+            ${
+              this.callbacks.isLeaderboardAvailable()
                 ? `<button class="btn btn-ghost interactive" data-action="open-leaderboard" aria-label="${t('lbTitle')}">${uiIcon('trophy')}</button>`
                 : ''
             }
@@ -423,33 +478,112 @@ export class DomScreens {
           </div>
         </div>
 
-        <div class="menu-hero"${inertAttr}>
-          ${menuCrestSvg()}
-          <h1 class="menu-title">Backpack <span>Merge</span></h1>
-          <p class="menu-subtitle">${t('subtitle')}</p>
-        </div>
+        <div class="menu-stage"${menuInertAttr}>
+          <div class="menu-hero-col">
+            <h1 class="menu-title" aria-label="Backpack Merge">
+              <span class="wordmark-top">BACKPACK</span>
+              <span class="wordmark-bot">MERGE</span>
+            </h1>
+            <p class="menu-subtitle">${t('subtitle')}</p>
 
-        <div class="menu-actions"${inertAttr}>
-          ${
-            activeRun
-              ? `<button class="btn btn-brass" data-action="continue">${t('continueRun')} · ${t('wave')} ${activeRun.wave}</button>`
-              : ''
-          }
-          <button class="btn btn-primary" data-action="new-run">${uiIcon('swords')} ${t('newRun')}</button>
-        </div>
+            <div class="hero-picker" aria-label="${t('heroSelectLabel')}">
+              <div class="hero-picker-label">${t('heroSelectLabel')}</div>
+              <div class="hero-picker-grid">${heroCardsHtml}</div>
+            </div>
 
-        <div class="forge-section"${inertAttr}>
-          <div class="forge-header">
-            <h2 class="forge-title">${t('upgradesTitle')}</h2>
-            <span class="forge-shards">${uiIcon('shard')} ${meta.crystals}</span>
+            <div class="menu-actions">
+              ${
+                activeRun
+                  ? `<button class="btn btn-brass btn-cta" data-action="continue">${t('continueRun')} · ${t('wave')} ${activeRun.wave}</button>`
+                  : ''
+              }
+              <button class="btn btn-primary btn-cta" data-action="new-run">${uiIcon('swords')} ${t('newRun')}</button>
+            </div>
           </div>
-          <div class="upgrade-list">${upgradesHtml}</div>
+
+          <section class="forge-section" aria-label="${t('upgradesTitle')}">
+            <div class="forge-header">
+              <h2 class="forge-title">${t('upgradesTitle')}</h2>
+              ${
+                this.callbacks.isPaymentsAvailable()
+                  ? `<button class="forge-shards forge-shards-btn" data-action="open-iap" aria-label="${t('iapTitle')}">${uiIcon('shard')} ${meta.crystals} <span class="forge-plus">+</span></button>`
+                  : `<span class="forge-shards">${uiIcon('shard')} ${meta.crystals}</span>`
+              }
+            </div>
+            <div class="upgrade-list">${upgradesHtml}</div>
+          </section>
         </div>
         ${this.renderLeaderboardModalHtml()}
+        ${this.renderIapModalHtml()}
       </div>
     `;
 
     this.bindUtilityButtons();
+    this.root.querySelectorAll<HTMLButtonElement>('[data-select-hero]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const hid = btn.dataset.selectHero as HeroClassId;
+        if (!hid) return;
+        sound.playClick();
+        this.store.selectHeroClass(hid);
+      });
+    });
+    this.root.querySelectorAll('[data-action="open-iap"]').forEach((el) => {
+      el.addEventListener('click', () => {
+        sound.playClick();
+        this.openIapModal();
+      });
+    });
+    this.root.querySelector('[data-action="close-iap"]')?.addEventListener('click', () => {
+      if (this.iapBusyId) return;
+      sound.playClick();
+      this.iapOpen = false;
+      this.render();
+    });
+    const iapOverlay = this.root.querySelector('[data-iap-overlay]');
+    iapOverlay?.addEventListener('click', (e) => {
+      if (e.target === iapOverlay && !this.iapBusyId) {
+        sound.playClick();
+        this.iapOpen = false;
+        this.render();
+      }
+    });
+    this.root.querySelector('[data-action="restore-iap"]')?.addEventListener('click', () => {
+      if (this.iapBusyId) return;
+      sound.playClick();
+      this.iapBusyId = 'restore';
+      this.render();
+      void this.callbacks.onRestoreIap().then((count) => {
+        this.iapBusyId = null;
+        if (count > 0) {
+          sound.playVictory();
+          this.showToast(t('iapToastRestored'));
+        } else {
+          this.showToast(t('iapToastNone'));
+        }
+        if (this.iapOpen && this.store.screen === 'MENU') {
+          this.refreshIapCatalog();
+        } else {
+          this.render();
+        }
+      });
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-buy-iap]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.buyIap as IapProductId;
+        if (!id || this.iapBusyId) return;
+        sound.playClick();
+        this.iapBusyId = id;
+        this.render();
+        void this.callbacks.onPurchaseIap(id).then((ok) => {
+          this.iapBusyId = null;
+          if (ok && this.iapOpen && this.store.screen === 'MENU') {
+            this.refreshIapCatalog();
+          } else {
+            this.render();
+          }
+        });
+      });
+    });
     this.root.querySelector('[data-action="open-leaderboard"]')?.addEventListener('click', () => {
       sound.playClick();
       this.openLeaderboard();
@@ -484,6 +618,125 @@ export class DomScreens {
         }
       });
     });
+  }
+
+  private openIapModal(): void {
+    this.iapOpen = true;
+    this.refreshIapCatalog();
+  }
+
+  private refreshIapCatalog(): void {
+    this.iapLoading = true;
+    const reqId = ++this.iapRequestId;
+    this.render();
+    void this.callbacks
+      .onFetchIapCatalog()
+      .then((products) => {
+        if (reqId !== this.iapRequestId) return;
+        this.iapProducts = products;
+        this.iapLoading = false;
+        if (this.iapOpen && this.store.screen === 'MENU') {
+          this.render();
+        }
+      })
+      .catch(() => {
+        if (reqId !== this.iapRequestId) return;
+        this.iapProducts = [];
+        this.iapLoading = false;
+        if (this.iapOpen && this.store.screen === 'MENU') {
+          this.render();
+        }
+      });
+  }
+
+  private getIapProductCopy(item: IapCatalogItem): {
+    name: string;
+    desc: string;
+    icon: UiIconName;
+    featured?: boolean;
+  } {
+    switch (item.id) {
+      case 'starter_pack':
+        return {
+          name: item.sdkTitle || t('iapStarterName'),
+          desc: t('iapStarterDesc'),
+          icon: 'crown',
+          featured: true,
+        };
+      case 'no_ads':
+        return {
+          name: item.sdkTitle || t('iapNoAdsName'),
+          desc: t('iapNoAdsDesc'),
+          icon: 'no_ads',
+        };
+      case 'shards_small':
+        return {
+          name: item.sdkTitle || t('iapShardsSmallName'),
+          desc: t('iapShardsSmallDesc'),
+          icon: 'shard',
+        };
+      case 'shards_large':
+        return {
+          name: item.sdkTitle || t('iapShardsLargeName'),
+          desc: t('iapShardsLargeDesc'),
+          icon: 'gem_bag',
+        };
+    }
+  }
+
+  private renderIapModalHtml(): string {
+    if (!this.iapOpen) return '';
+    let bodyHtml = '';
+    if (this.iapLoading && this.iapProducts.length === 0) {
+      bodyHtml = `<div class="lb-empty">${t('iapLoading')}</div>`;
+    } else if (this.iapProducts.length === 0) {
+      bodyHtml = `<div class="lb-empty">${t('iapEmpty')}</div>`;
+    } else {
+      bodyHtml = `<div class="iap-list">${this.iapProducts
+        .map((item) => {
+          const copy = this.getIapProductCopy(item);
+          const owned = item.owned || this.store.isIapOwned(item.id);
+          const isBusy = this.iapBusyId === item.id;
+          const disabled = owned || this.iapBusyId !== null;
+          const btnLabel = owned ? t('iapOwned') : isBusy ? '…' : escapeHtml(item.priceLabel);
+          const btnClass = owned ? 'btn btn-sm' : copy.featured ? 'btn btn-sm btn-brass' : 'btn btn-sm btn-forest';
+
+          return `
+            <div class="iap-row${copy.featured ? ' is-featured' : ''}${owned ? ' is-owned' : ''}">
+              <div class="iap-icon">${uiIcon(copy.icon, true)}</div>
+              <div class="iap-info">
+                <div class="iap-name">
+                  <span>${escapeHtml(copy.name)}</span>
+                  ${copy.featured && !owned ? `<span class="iap-badge">${t('iapBadgeBest')}</span>` : ''}
+                </div>
+                <div class="iap-desc">${escapeHtml(copy.desc)}</div>
+              </div>
+              <button class="${btnClass} iap-buy-btn" data-buy-iap="${item.id}" ${disabled ? 'disabled' : ''}>
+                ${btnLabel}
+              </button>
+            </div>
+          `;
+        })
+        .join('')}</div>`;
+    }
+
+    return `
+      <div class="modal-overlay" data-iap-overlay="1" role="dialog" aria-modal="true" aria-label="${t('iapTitle')}">
+        <div class="result-card iap-modal-card">
+          <h2>${uiIcon('gem_bag', true)} ${t('iapTitle')}</h2>
+          <p class="iap-subtitle">${t('iapSubtitle')}</p>
+          ${bodyHtml}
+          <div class="iap-footer">
+            <button class="btn btn-ghost btn-sm" data-action="restore-iap" ${this.iapBusyId ? 'disabled' : ''}>
+              ${this.iapBusyId === 'restore' ? '…' : t('iapRestore')}
+            </button>
+            <button class="btn btn-brass" data-action="close-iap" ${this.iapBusyId ? 'disabled' : ''}>
+              ${t('close')}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   private openLeaderboard(): void {
@@ -551,7 +804,7 @@ export class DomScreens {
     const { cols, rows } = getGridDims(run.gridTier);
     const enemy = getEnemyStats(run.wave);
     const enemyName = tEnemyName(run.wave, enemy.isBoss);
-    const playerMaxHp = getPlayerMaxHp(meta, run.wave, run.modifiers);
+    const playerMaxHp = getPlayerMaxHp(meta, run.wave, run.modifiers, run.heroClass);
     const rerollCost = getRerollCost(
       run.rerollCount,
       meta.upgrades.lucky_shop ?? 0,
@@ -565,67 +818,69 @@ export class DomScreens {
     if (selectedOnGrid) {
       const { neighbors } = getOrthogonalInfo(selectedOnGrid, run.items, run.gridTier);
       for (const n of neighbors) {
-        litCoords.add(`${n.col},${n.row}`);
+        for (const cell of getItemFootprint(n)) {
+          litCoords.add(`${cell.col},${cell.row}`);
+        }
       }
     }
-
-    const ownedItems = [...run.items, ...run.bench];
-    const hasMatchingOwned = (defId: ItemId, level: number, excludeUid?: string): boolean =>
-      level < 5 &&
-      ownedItems.some((o) => o.uid !== excludeUid && o.defId === defId && o.level === level);
 
     let cellsHtml = '';
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const item = run.items.find((i) => i.col === c && i.row === r);
-        const cardHtml = item
-          ? this.renderItemCardHtml(item, true, hasMatchingOwned(item.defId, item.level, item.uid))
-          : '';
         const litClass = litCoords.has(`${c},${r}`) ? ' synergy-lit' : '';
-        cellsHtml += `<div class="grid-cell${litClass}" data-grid-col="${c}" data-grid-row="${r}">${cardHtml}</div>`;
+        cellsHtml += `<div class="grid-cell${litClass}" style="grid-column:${c + 1};grid-row:${r + 1};" data-grid-col="${c}" data-grid-row="${r}"></div>`;
       }
+    }
+    for (const item of run.items) {
+      const sz = getItemSize(item.defId);
+      cellsHtml += `<div class="grid-item-slot" style="grid-column:${item.col + 1} / span ${sz.width};grid-row:${item.row + 1} / span ${sz.height};">${this.renderItemCardHtml(item, true)}</div>`;
     }
 
     let benchHtml = '';
     for (let i = 0; i < BENCH_MAX_SLOTS; i++) {
       const item = run.bench[i];
-      const cardHtml = item
-        ? this.renderItemCardHtml(item, false, hasMatchingOwned(item.defId, item.level, item.uid))
-        : '';
+      const cardHtml = item ? this.renderItemCardHtml(item, false) : '';
       benchHtml += `<div class="bench-cell" data-bench-idx="${i}">${cardHtml}</div>`;
     }
 
+    const allOwned = [...run.items, ...run.bench];
     const shopHtml = run.shopSlots
       .map((slot, idx) => {
         if (!slot) {
-          return `<button class="shop-card is-empty" disabled><span class="shop-card-name">${t('sold')}</span></button>`;
+          return `<div class="shop-slot-wrap"><button class="shop-card is-empty" disabled><span class="shop-card-name">${t('sold')}</span></button></div>`;
         }
         const def = ITEMS[slot.defId];
         const canAfford = run.gold >= def.shopCost;
-        const lvClass = slot.level >= 2 ? ` lv-${slot.level}` : '';
-        const hasMatch = hasMatchingOwned(slot.defId, slot.level);
-        const matchClass = hasMatch ? ' has-match' : '';
-        const power = scaleItemValue(slot.defId, def.baseValue, slot.level);
-        const microStat =
-          def.id === 'power_rune'
-            ? `+${power}%`
-            : `${power} · ${def.cooldown}${t('sec')}`;
+        const isLocked = Boolean(run.lockedShopSlots?.[idx]);
+        const canMergeOwned = allOwned.some((o) => canMerge(o, slot));
+        const canCraftOwned = allOwned.some((o) => canCraft(o, slot) !== null);
+        const sizeTag =
+          def.width > 1 || def.height > 1
+            ? `<span class="item-size-tag">${def.width}×${def.height}</span>`
+            : '';
+        const lvClass = slot.level >= 3 ? 'shop-card-lv3' : 'shop-card-lv2';
+        const lvTag = slot.level > 1 ? ` <span class="${lvClass}">L${slot.level}</span>` : '';
         return `
-          <button class="shop-card${lvClass}${matchClass} ${canAfford ? '' : 'cant-afford'}" data-buy-slot="${idx}" aria-label="${tItemName(slot.defId)} ${t('lvl')} ${slot.level}, ${def.shopCost}g">
-            <span class="shop-card-lv lv-${slot.level}">L${slot.level}</span>
-            ${hasMatch ? `<span class="shop-card-match">${t('badgeMerge')}</span>` : ''}
-            <div class="shop-card-icon">${getItemSvg(slot.defId)}</div>
-            <div class="shop-card-name">${tItemName(slot.defId)}</div>
-            <div class="shop-card-stat">${microStat}</div>
-            <div class="shop-card-price">${uiIcon('coin')} ${def.shopCost}g</div>
-          </button>
+          <div class="shop-slot-wrap">
+            <button class="shop-card ${canAfford ? '' : 'cant-afford'}${isLocked ? ' is-locked' : ''}${canMergeOwned ? ' can-merge' : ''}${canCraftOwned ? ' can-craft' : ''}" data-buy-slot="${idx}">
+              ${canMergeOwned ? '<span class="shop-merge-pip" aria-hidden="true">▲</span>' : ''}
+              ${canCraftOwned ? '<span class="shop-craft-pip" aria-hidden="true">✦</span>' : ''}
+              ${sizeTag}
+              <div class="shop-card-icon">${getItemSvg(slot.defId)}</div>
+              <div class="shop-card-name">${tItemName(slot.defId)}${lvTag}</div>
+              <div class="shop-card-price">${uiIcon('coin')} ${def.shopCost}g</div>
+            </button>
+            <button class="shop-lock-btn${isLocked ? ' is-locked' : ''}" data-lock-slot="${idx}" aria-label="Lock" aria-pressed="${isLocked}">
+              ${uiIcon(isLocked ? 'lock_closed' : 'lock_open')}
+            </button>
+          </div>
         `;
       })
       .join('');
 
-    const rewardedAvail = this.hasRewardedAds();
-    const canAdReroll = rewardedAvail && this.store.canUseAdReroll();
-    const canAdGold = rewardedAvail && this.store.canUseAdGold();
+    const rewardedOk = this.callbacks.isRewardedAvailable();
+    const canAdReroll = rewardedOk && this.store.canUseAdReroll();
+    const canAdGold = rewardedOk && this.store.canUseAdGold();
     const adChipsHtml =
       canAdReroll || canAdGold
         ? `
@@ -639,7 +894,7 @@ export class DomScreens {
     let heartsHtml = '';
     for (let i = 0; i < START_LIVES; i++) {
       const alive = i < run.lives;
-      heartsHtml += `<span class="${alive ? '' : 'heart-lost'}">${uiIcon(alive ? 'heart' : 'heart_empty')}</span>`;
+      heartsHtml += `<span class="${alive ? '' : 'heart-lost'}">${uiIcon('heart')}</span>`;
     }
 
     const tutStep = this.store.tutorialStep;
@@ -654,13 +909,64 @@ export class DomScreens {
     const biome = getBiomeForWave(run.wave);
     const loopNum = formatLoopNumeral(getLoopNumber(run.wave));
 
+    // Compute live build summary (DPS incl. crits, armor/s, heal/s, poison/s)
+    let dps = 0;
+    let armPerSec = 0;
+    let healPerSec = 0;
+    let poisonPerSec = 0;
+    for (const it of run.items) {
+      if (it.defId === 'power_rune') continue;
+      const st = computeItemStats(it, run.items, run.gridTier, this.store.save.meta, run.wave, run.modifiers, run.heroClass);
+      if (st.cooldown <= 0) continue;
+      if (isArmor(it.defId)) {
+        armPerSec += st.finalPower / st.cooldown;
+      } else if (isHeal(it.defId)) {
+        healPerSec += st.finalPower / st.cooldown;
+      } else if (it.defId === 'poison_staff') {
+        poisonPerSec += st.finalPower / st.cooldown;
+      } else {
+        const expectedCritMult = 1 + st.critChance * (st.critMult - 1);
+        dps += (st.finalPower * expectedCritMult) / st.cooldown;
+        if (st.bonusPoison > 0) poisonPerSec += st.bonusPoison / st.cooldown;
+      }
+    }
+
+    const buildStatsHtml = `
+      <div class="build-stats-bar">
+        <span class="bs-chip bs-dps">${uiIcon('swords')} ${dps.toFixed(1)}/s</span>
+        ${armPerSec > 0 ? `<span class="bs-chip bs-arm">${uiIcon('shield_hp')} ${armPerSec.toFixed(1)}/s</span>` : ''}
+        ${healPerSec > 0 ? `<span class="bs-chip bs-heal">+${healPerSec.toFixed(1)} ${t('hpShort')}/s</span>` : ''}
+        ${poisonPerSec > 0 ? `<span class="bs-chip bs-psn">+${poisonPerSec.toFixed(1)} ${t('poisonLabel')}/s</span>` : ''}
+      </div>
+    `;
+
+    const prepBgUrl =
+      biome.id === 'tavern'
+        ? './assets/bg/tavern.jpg'
+        : biome.id === 'crypt'
+          ? './assets/bg/crypt.jpg'
+          : biome.id === 'forest'
+            ? './assets/bg/forest.jpg'
+            : biome.id === 'citadel'
+              ? './assets/bg/citadel.jpg'
+              : null;
+    const prepBgStyle = prepBgUrl
+      ? ` style="background-image: linear-gradient(180deg, rgba(14,10,7,0.78) 0%, rgba(14,10,7,0.88) 100%), url('${prepBgUrl}'); background-size: cover; background-position: center;"`
+      : '';
+
     const hasPrepModal = Boolean(
-      this.store.loopBanner || (run.pendingModifiers && run.pendingModifiers.length > 0),
+      this.recipesOpen ||
+        this.store.loopBanner ||
+        (run.pendingModifiers && run.pendingModifiers.length > 0),
     );
     const prepInertAttr = hasPrepModal ? ' inert' : '';
     const emptyBag = run.items.length === 0;
+    const allSlotsLocked =
+      run.shopSlots.some((s) => s !== null) &&
+      run.shopSlots.every((s, idx) => !s || Boolean(run.lockedShopSlots?.[idx]));
 
     this.root.innerHTML = `
+      <div class="prep-backdrop"${prepBgStyle}>
       <div class="prep-screen">
         <header class="prep-header"${prepInertAttr}>
           <div class="prep-header-left">
@@ -675,6 +981,7 @@ export class DomScreens {
             </div>
           </div>
           <div class="prep-header-right">
+            <button class="btn btn-ghost btn-recipes" data-action="open-recipes">✦ ${t('recipesBtn')}</button>
             ${this.renderUtilityButtons()}
             <button class="btn btn-ghost" data-action="menu">${t('menu')}</button>
           </div>
@@ -683,15 +990,16 @@ export class DomScreens {
         <div class="prep-layout"${prepInertAttr}>
           <div class="prep-left">
             <div class="pack-stage">
-              <div class="backpack-grid${tutPackLit}" style="grid-template-columns: repeat(${cols}, 1fr);">
+              <div class="backpack-grid${tutPackLit}" style="--grid-cols:${cols};--grid-rows:${rows};">
                 ${cellsHtml}
               </div>
+              ${buildStatsHtml}
             </div>
 
             <div class="bench-row${tutBenchLit}">
               <div class="bench-slots">${benchHtml}</div>
               <div class="sell-zone" data-sell-zone="1">
-                <span class="sell-zone-label">${uiIcon('pouch')}<span>${t('sell')}</span></span>
+                <span>${uiIcon('pouch')} ${t('sell')}</span>
                 <strong>+50%</strong>
               </div>
             </div>
@@ -701,15 +1009,18 @@ export class DomScreens {
           </div>
 
           <div class="prep-right">
-            <div class="foe-strip">
-              <span class="foe-name">${t('enemy')}: <strong>${enemyName}</strong></span>
-              <span class="foe-stats">
-                <span>${enemy.maxHp} ${t('hpShort')}</span>
-                <span>·</span>
-                <span>${enemy.attack} ${t('dmgShort')}/${enemy.cooldown}${t('sec')}</span>
-                <span>·</span>
-                <span class="foe-stat-gold">+${enemy.goldReward + modGoldBonus}g</span>
-              </span>
+            <div class="foe-strip${enemy.isBoss ? ' is-boss' : ''}">
+              ${getPrepFoeSvg(biome.id, enemy.isBoss, run.wave)}
+              <div class="foe-meta">
+                <span class="foe-name">${t('enemy')}: <strong>${enemyName}</strong></span>
+                <span class="foe-stats">
+                  <span>${enemy.maxHp} ${t('hpShort')}</span>
+                  <span>·</span>
+                  <span>${enemy.attack} ${t('dmgShort')}/${enemy.cooldown}${t('sec')}</span>
+                  <span>·</span>
+                  <span class="foe-stat-gold">+${enemy.goldReward + modGoldBonus}g</span>
+                </span>
+              </div>
             </div>
 
             <section class="shop-panel${tutShopLit}">
@@ -724,7 +1035,7 @@ export class DomScreens {
               <div class="shop-slots">${shopHtml}</div>
 
               <div class="shop-actions">
-                <button class="btn btn-sm" data-action="reroll" ${run.gold < rerollCost ? 'disabled' : ''}>
+                <button class="btn btn-sm" data-action="reroll" ${run.gold < rerollCost || allSlotsLocked ? 'disabled' : ''}>
                   ${uiIcon('reroll')} ${rerollCost === 0 ? t('free') : `${rerollCost}g`}
                 </button>
                 <button class="btn btn-sm" data-action="expand" ${expandCost === null || run.gold < expandCost ? 'disabled' : ''}>
@@ -740,18 +1051,49 @@ export class DomScreens {
         ${tutorialHtml}
         ${loopBannerHtml}
         ${modifierModalHtml}
+        ${this.renderRecipesModalHtml()}
+      </div>
       </div>
     `;
 
     this.bindUtilityButtons();
+    this.root.querySelector('[data-action="open-recipes"]')?.addEventListener('click', () => {
+      sound.playClick();
+      this.recipesOpen = true;
+      this.render();
+    });
+    this.root.querySelector('[data-action="close-recipes"]')?.addEventListener('click', () => {
+      sound.playClick();
+      this.recipesOpen = false;
+      this.render();
+    });
+    const recipesOverlay = this.root.querySelector('[data-recipes-overlay]');
+    recipesOverlay?.addEventListener('click', (e) => {
+      if (e.target === recipesOverlay) {
+        sound.playClick();
+        this.recipesOpen = false;
+        this.render();
+      }
+    });
     this.root.querySelector('[data-action="menu"]')?.addEventListener('click', () => {
       sound.playClick();
       this.callbacks.onBackToMenu();
     });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-lock-slot]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.lockSlot);
+        sound.playClick();
+        this.store.toggleShopLock(idx);
+      });
+    });
     this.root.querySelector('[data-action="reroll"]')?.addEventListener('click', () => {
       const res = this.store.reroll();
       if (res.ok) sound.playReroll();
-      else this.showToast(t('toastNoGold'));
+      else {
+        const code = (res as { ok: boolean; code?: string }).code;
+        this.showToast(code === 'invalid' ? t('toastAllSlotsLocked') : t('toastNoGold'));
+      }
     });
     this.root.querySelector('[data-action="expand"]')?.addEventListener('click', () => {
       const res = this.store.expandGrid();
@@ -825,33 +1167,18 @@ export class DomScreens {
           return;
         }
         this.hideShopTooltip();
-        const prevUids = new Set([...run.items, ...run.bench].map((it) => it.uid));
         const res = this.store.buyFromShop(idx);
         if (res.ok) {
           sound.playBuy();
-          const curRun = this.store.save.activeRun;
-          if (curRun) {
-            const added = [...curRun.items, ...curRun.bench].find((it) => !prevUids.has(it.uid));
-            this.pulseItemPop(added?.uid);
-          }
         } else {
-          this.showToast(res.code === 'full' ? t('toastFull') : t('toastNoGold'));
+          const code = (res as { ok: boolean; code?: string }).code;
+          this.showToast(code === 'full' ? t('toastFull') : t('toastNoGold'));
         }
       });
     });
 
     this.root.querySelectorAll<HTMLElement>('.item-card[data-uid]').forEach((card) => {
       card.addEventListener('pointerdown', (e) => this.onCardPointerDown(e, card));
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          const uid = card.dataset.uid;
-          if (uid) {
-            sound.playClick();
-            this.store.selectItem(uid);
-          }
-        }
-      });
     });
 
     this.root.querySelector('[data-action="tut-next"]')?.addEventListener('click', () => {
@@ -906,7 +1233,7 @@ export class DomScreens {
       .map((id) => {
         const stacks = getModifierCount(run.modifiers, id);
         return `
-          <button type="button" class="mod-chip" data-mod-chip="${id}" data-mod-stacks="${stacks}" style="--mod-accent: ${MODIFIERS[id].accent}" aria-label="${tModifierName(id)}">
+          <button type="button" class="mod-chip" data-mod-chip="${id}" data-mod-stacks="${stacks}" aria-label="${tModifierName(id)}">
             ${getModifierSvg(id)}
             ${stacks > 1 ? `<span class="mod-chip-count">×${stacks}</span>` : ''}
           </button>
@@ -1019,7 +1346,7 @@ export class DomScreens {
             </div>
             <div class="loop-bonus-row">
               <span>${t('loopBonusGold')}</span>
-              <strong style="color:var(--gold)">+${info.bonusGold}g · ♥ ${START_LIVES}/${START_LIVES}</strong>
+              <strong style="color:var(--gold)">+${info.bonusGold}g</strong>
             </div>
             <div class="loop-bonus-note">${shopLine}</div>
           </div>
@@ -1075,9 +1402,9 @@ export class DomScreens {
     let statShort = '';
     if (def.id === 'power_rune') {
       statShort = `${t('aura')} +${power}%`;
-    } else if (def.id === 'shield') {
+    } else if (isArmor(def.id)) {
       statShort = `+${power} ${t('armorLabel')} · ${def.cooldown}${t('sec')}`;
-    } else if (def.id === 'potion') {
+    } else if (isHeal(def.id)) {
       statShort = `+${power} ${t('hpShort')} · ${def.cooldown}${t('sec')}`;
     } else if (def.id === 'poison_staff') {
       statShort = `+${power} ${t('poisonLabel')} · ${def.cooldown}${t('sec')}`;
@@ -1124,7 +1451,38 @@ export class DomScreens {
     }
   }
 
-  private renderItemCardHtml(item: PlacedItem, onGrid: boolean, mergeReady: boolean): string {
+  private renderRecipesModalHtml(): string {
+    if (!this.recipesOpen) return '';
+    const rowsHtml = CRAFT_RECIPES.map((r) => {
+      const [a, b] = r.ingredients;
+      const resDef = ITEMS[r.result];
+      return `
+        <div class="recipe-row">
+          <div class="recipe-eq">
+            <div class="recipe-item">${getItemSvg(a)}<span>${tItemName(a)}</span></div>
+            <span class="recipe-op">+</span>
+            <div class="recipe-item">${getItemSvg(b)}<span>${tItemName(b)}</span></div>
+            <span class="recipe-op">→</span>
+            <div class="recipe-item is-result">${getItemSvg(r.result)}<span>${tItemName(r.result)} (${resDef.width}×${resDef.height})</span></div>
+          </div>
+          <div class="recipe-desc">${tItemSynergy(r.result)}</div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="modal-overlay" data-recipes-overlay="1" role="dialog" aria-modal="true" aria-label="${t('recipesTitle')}">
+        <div class="result-card recipes-modal-card">
+          <h2>✦ ${t('recipesTitle')}</h2>
+          <p class="result-desc">${t('recipesSub')}</p>
+          <div class="recipes-list">${rowsHtml}</div>
+          <button class="btn btn-brass" data-action="close-recipes">${t('close')}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  private renderItemCardHtml(item: PlacedItem, onGrid: boolean): string {
     const run = this.store.save.activeRun!;
     const def = ITEMS[item.defId];
     const stats = onGrid
@@ -1135,6 +1493,7 @@ export class DomScreens {
           this.store.save.meta,
           run.wave,
           run.modifiers,
+          run.heroClass,
         )
       : null;
     const valLabel =
@@ -1142,15 +1501,20 @@ export class DomScreens {
         ? `+${stats ? stats.finalPower : 18 * item.level}%`
         : `${stats ? stats.finalPower : ''}`;
     const selectedClass = item.uid === this.store.selectedItemUid ? ' is-selected' : '';
-    const mergeClass = mergeReady ? ' can-merge' : '';
-    const label = `${tItemName(item.defId)} ${t('lvl')} ${item.level}`;
+    const mergedClass = item.uid === this.lastMergedUid ? ' just-merged' : '';
+    const craftedClass = def.crafted ? ' is-crafted' : '';
+    const sizeTag =
+      !onGrid && (def.width > 1 || def.height > 1)
+        ? `<span class="item-size-tag">${def.width}×${def.height}</span>`
+        : '';
 
     return `
-      <div class="item-card lv-${item.level}${selectedClass}${mergeClass}" data-uid="${item.uid}" tabindex="0" role="button" aria-label="${label}" title="${label}">
+      <div class="item-card lv-${item.level}${selectedClass}${mergedClass}${craftedClass}" data-uid="${item.uid}">
         <span class="item-lv">L${item.level}</span>
-        ${stats?.hasSynergy ? `<span class="item-syn-pip" title="${t('synergyActive')}"></span>` : ''}
+        ${sizeTag}
+        ${stats?.hasSynergy ? '<span class="item-syn-pip"></span>' : ''}
         ${getItemSvg(item.defId)}
-        ${valLabel ? `<span class="item-val cat-${def.category}">${valLabel}</span>` : ''}
+        ${valLabel ? `<span class="item-val">${valLabel}</span>` : ''}
       </div>
     `;
   }
@@ -1180,22 +1544,18 @@ export class DomScreens {
       this.store.save.meta,
       run.wave,
       run.modifiers,
+      run.heroClass,
     );
     const sellPrice = getSellPrice(selected.investedGold);
-
-    let statUnit = t('statDmgShort');
-    if (def.id === 'shield') statUnit = t('statArmorShort');
-    else if (def.id === 'potion') statUnit = t('statHealShort');
-    else if (def.id === 'poison_staff') statUnit = t('statPoisonShort');
 
     const statText =
       def.id === 'power_rune'
         ? `${t('aura')} +${stats.finalPower}%`
-        : `${stats.finalPower} ${statUnit} · ${t('cd')} ${stats.cooldown}${t('sec')}${stats.critChance > 0 ? ` · ${t('crit')} ${Math.round(stats.critChance * 100)}%` : ''}`;
+        : `${stats.finalPower} · ${t('cd')} ${stats.cooldown}${t('sec')}${stats.critChance > 0 ? ` · ${t('crit')} ${Math.round(stats.critChance * 100)}%` : ''}`;
 
     return `
       <div class="inspector-head">
-        <span>${tItemName(def.id)} ${t('lvl')} ${selected.level} <span class="inspector-meta">${statText}</span></span>
+        <span>${tItemName(def.id)} L${selected.level} <span class="inspector-meta">${statText}</span></span>
         <span class="inspector-sell">${t('sellPrice')} ${sellPrice}g</span>
       </div>
       <div class="inspector-syn ${stats.hasSynergy ? 'is-active' : ''}">
@@ -1260,6 +1620,7 @@ export class DomScreens {
       }
       this.resetSellZonePreview();
       this.clearDropHighlights();
+      this.clearMergeCandidates();
       if (this.dragCleanup === cleanup) {
         this.dragCleanup = null;
       }
@@ -1288,15 +1649,16 @@ export class DomScreens {
     if (!drag.started && Math.hypot(dx, dy) > 6) {
       drag.started = true;
       sound.playPick();
-      const rect = drag.sourceEl.getBoundingClientRect();
+      const srcRect = drag.sourceEl.getBoundingClientRect();
       drag.sourceEl.classList.add('dragging-source');
       const ghost = drag.sourceEl.cloneNode(true) as HTMLElement;
-      ghost.classList.remove('dragging-source', 'is-selected', 'can-merge', 'pop-in');
+      ghost.classList.remove('dragging-source', 'is-selected');
       ghost.classList.add('drag-ghost');
-      ghost.style.width = `${Math.max(36, rect.width)}px`;
-      ghost.style.height = `${Math.max(36, rect.height)}px`;
+      ghost.style.width = `${Math.round(srcRect.width)}px`;
+      ghost.style.height = `${Math.round(srcRect.height)}px`;
       document.body.appendChild(ghost);
       drag.ghost = ghost;
+      this.markMergeCandidates(drag.item);
       this.updateSellZonePreview(drag.item);
     }
 
@@ -1329,8 +1691,7 @@ export class DomScreens {
     const zone = this.root.querySelector<HTMLElement>('.sell-zone');
     if (!zone) return;
     const refundEl = zone.querySelector('strong');
-    const invalid = this.isItemUnsellable(item);
-    if (invalid) {
+    if (this.isItemUnsellable(item)) {
       zone.dataset.invalid = 'true';
       if (refundEl) refundEl.textContent = '×';
     } else {
@@ -1347,10 +1708,47 @@ export class DomScreens {
     if (refundEl) refundEl.textContent = '+50%';
   }
 
+  private markMergeCandidates(dragged: PlacedItem): void {
+    const run = this.store.save.activeRun;
+    if (!run) return;
+    const all = [...run.items, ...run.bench];
+    for (const other of all) {
+      if (other.uid === dragged.uid) continue;
+      if (canMerge(dragged, other)) {
+        const el = this.root.querySelector(`.item-card[data-uid="${other.uid}"]`);
+        el?.classList.add('merge-candidate');
+      } else if (canCraft(dragged, other) !== null) {
+        const el = this.root.querySelector(`.item-card[data-uid="${other.uid}"]`);
+        el?.classList.add('craft-candidate');
+      }
+    }
+  }
+
+  private clearMergeCandidates(): void {
+    this.root
+      .querySelectorAll('.merge-candidate, .craft-candidate')
+      .forEach((el) => el.classList.remove('merge-candidate', 'craft-candidate'));
+  }
+
+  private flagMergedCard(): void {
+    this.lastMergedUid = this.store.selectedItemUid;
+    if (!this.lastMergedUid) return;
+    const uid = this.lastMergedUid;
+    const el = this.root.querySelector(`.item-card[data-uid="${uid}"]`);
+    if (el) {
+      el.classList.remove('just-merged');
+      void (el as HTMLElement).offsetWidth;
+      el.classList.add('just-merged');
+    }
+    window.setTimeout(() => {
+      if (this.lastMergedUid === uid) this.lastMergedUid = null;
+    }, 460);
+  }
+
   private clearDropHighlights(): void {
     this.root
-      .querySelectorAll('.drop-valid, .drop-merge, .drop-sell')
-      .forEach((el) => el.classList.remove('drop-valid', 'drop-merge', 'drop-sell'));
+      .querySelectorAll('.drop-valid, .drop-merge, .drop-craft, .drop-sell')
+      .forEach((el) => el.classList.remove('drop-valid', 'drop-merge', 'drop-craft', 'drop-sell'));
   }
 
   private highlightDropTarget(x: number, y: number, dragged: PlacedItem): void {
@@ -1368,14 +1766,44 @@ export class DomScreens {
       if (el.dataset.gridCol !== undefined && el.dataset.gridRow !== undefined) {
         const c = Number(el.dataset.gridCol);
         const r = Number(el.dataset.gridRow);
-        const target = run.items.find((i) => i.col === c && i.row === r);
-        el.classList.add(target && canMerge(dragged, target) ? 'drop-merge' : 'drop-valid');
+        const target = getItemAt(run.items, c, r);
+        if (target && target.uid !== dragged.uid && canMerge(dragged, target)) {
+          for (const cell of getItemFootprint(target)) {
+            this.root
+              .querySelector(`.grid-cell[data-grid-col="${cell.col}"][data-grid-row="${cell.row}"]`)
+              ?.classList.add('drop-merge');
+          }
+          return;
+        }
+        if (target && target.uid !== dragged.uid && canCraft(dragged, target) !== null) {
+          for (const cell of getItemFootprint(target)) {
+            this.root
+              .querySelector(`.grid-cell[data-grid-col="${cell.col}"][data-grid-row="${cell.row}"]`)
+              ?.classList.add('drop-craft');
+          }
+          return;
+        }
+        const sz = getItemSize(dragged.defId);
+        const anchor = clampAnchor(c, r, sz.width, sz.height, run.gridTier);
+        for (let dr = 0; dr < sz.height; dr++) {
+          for (let dc = 0; dc < sz.width; dc++) {
+            this.root
+              .querySelector(`.grid-cell[data-grid-col="${anchor.col + dc}"][data-grid-row="${anchor.row + dr}"]`)
+              ?.classList.add('drop-valid');
+          }
+        }
         return;
       }
       if (el.dataset.benchIdx !== undefined) {
         const idx = Number(el.dataset.benchIdx);
         const target = run.bench[idx];
-        el.classList.add(target && canMerge(dragged, target) ? 'drop-merge' : 'drop-valid');
+        if (target && target.uid !== dragged.uid && canMerge(dragged, target)) {
+          el.classList.add('drop-merge');
+        } else if (target && target.uid !== dragged.uid && canCraft(dragged, target) !== null) {
+          el.classList.add('drop-craft');
+        } else {
+          el.classList.add('drop-valid');
+        }
         return;
       }
     }
@@ -1400,7 +1828,7 @@ export class DomScreens {
         if (res.ok) {
           sound.playSell();
           this.showToast(`${t('toastSold')} +${refund}g`);
-        } else if (res.code === 'invalid') {
+        } else {
           this.showToast(t('toastCantSellLast'));
         }
         return;
@@ -1410,12 +1838,20 @@ export class DomScreens {
         const row = Number(el.dataset.gridRow);
         const res = this.store.dropOnGridCell(drag.uid, col, row) as {
           merged?: boolean;
+          crafted?: ItemId;
           changed?: boolean;
         };
-        if (res.merged) {
-          sound.playMerge();
+        if (res.crafted) {
+          this.flagMergedCard();
+          sound.playCraft();
+          this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
+        } else if (res.merged) {
+          this.flagMergedCard();
+          const mergedLevel = this.store.save.activeRun?.items
+            .concat(this.store.save.activeRun.bench)
+            .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
+          sound.playMerge(mergedLevel);
           this.showToast(t('toastMerge'));
-          this.pulseItemPop(this.store.selectedItemUid);
         } else if (res.changed !== false) {
           sound.playDrop();
         }
@@ -1425,12 +1861,20 @@ export class DomScreens {
         const idx = Number(el.dataset.benchIdx);
         const res = this.store.dropOnBenchSlot(drag.uid, idx) as {
           merged?: boolean;
+          crafted?: ItemId;
           changed?: boolean;
         };
-        if (res.merged) {
-          sound.playMerge();
+        if (res.crafted) {
+          this.flagMergedCard();
+          sound.playCraft();
+          this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
+        } else if (res.merged) {
+          this.flagMergedCard();
+          const mergedLevel = this.store.save.activeRun?.items
+            .concat(this.store.save.activeRun.bench)
+            .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
+          sound.playMerge(mergedLevel);
           this.showToast(t('toastMerge'));
-          this.pulseItemPop(this.store.selectedItemUid);
         } else if (res.changed !== false) {
           sound.playDrop();
         }
@@ -1451,7 +1895,7 @@ export class DomScreens {
             <h2>${uiIcon('heart', true)} ${t('reviveTitle')}</h2>
             <p class="result-desc">${t('reviveDesc')}</p>
             ${
-              this.hasRewardedAds()
+              this.callbacks.isRewardedAvailable()
                 ? `<button class="btn btn-forest" data-action="revive-accept">${uiIcon('ad')} ${t('reviveBtn')}</button>`
                 : ''
             }
@@ -1463,9 +1907,26 @@ export class DomScreens {
 
     const biome = getBiomeForWave(run.wave);
     const loopNum = formatLoopNumeral(getLoopNumber(run.wave));
+    this.lastTriggerTimers.clear();
+    this.dockEls.clear();
 
+    const activeItems = [...run.items].sort((a, b) => a.row - b.row || a.col - b.col);
+    const dockHtml = activeItems
+      .map((it) => {
+        const isPassive = it.defId === 'power_rune';
+        return `
+          <div class="dock-item lv-${it.level}${isPassive ? ' is-passive' : ''}" data-dock-uid="${it.uid}">
+            ${getItemSvg(it.defId)}
+            <span class="dock-lv">L${it.level}</span>
+            ${isPassive ? '' : '<div class="dock-cd-mask"></div>'}
+          </div>
+        `;
+      })
+      .join('');
+
+    const battleInert = this.store.pendingRevive ? ' inert' : '';
     this.root.innerHTML = `
-      <div class="battle-hud"${this.store.pendingRevive ? ' inert' : ''}>
+      <div class="battle-hud"${battleInert}>
         <div class="battle-banner">
           ${enemy.isBoss ? uiIcon('crown') : ''}
           <span>${tBiomeName(biome.id)} · ${t('loopLabel')} ${loopNum} · ${enemy.isBoss ? t('boss') : t('wave')} ${run.wave}</span>
@@ -1479,15 +1940,24 @@ export class DomScreens {
           </button>
         </div>
       </div>
+      ${dockHtml ? `<div class="battle-dock"${battleInert}>${dockHtml}</div>` : ''}
       ${reviveModal}
     `;
+
+    this.root.querySelectorAll<HTMLElement>('.dock-item[data-dock-uid]').forEach((tile) => {
+      const uid = tile.dataset.dockUid;
+      if (uid) {
+        this.dockEls.set(uid, { tile, mask: tile.querySelector<HTMLElement>('.dock-cd-mask') });
+      }
+    });
 
     this.root.querySelector('[data-action="speed"]')?.addEventListener('click', () => {
       sound.playClick();
       this.callbacks.onToggleSpeed();
     });
     this.root.querySelector('[data-action="toggle-mute"]')?.addEventListener('click', () => {
-      sound.toggleMute();
+      const muted = sound.toggleMute();
+      this.callbacks.onMuteChanged(muted);
       this.render();
     });
     this.root.querySelector('[data-action="revive-accept"]')?.addEventListener('click', () => {
@@ -1500,6 +1970,25 @@ export class DomScreens {
     });
   }
 
+  public updateBattleDock(sim: BattleSimulation, simInterp = 0): void {
+    if (this.store.screen !== 'BATTLE' || this.store.pendingRevive) return;
+    const activeInterp = sim.outcome === 'ongoing' ? simInterp : 0;
+    for (const tr of sim.player.triggers) {
+      const ref = this.dockEls.get(tr.sourceUid);
+      if (!ref) continue;
+      if (ref.mask && tr.cooldown > 0) {
+        const remaining = Math.max(0, Math.min(1, 1 - (tr.timer + activeInterp) / tr.cooldown));
+        ref.mask.style.transform = `scaleY(${remaining.toFixed(3)})`;
+      }
+      const prev = this.lastTriggerTimers.get(tr.sourceUid);
+      if (prev !== undefined && tr.timer < prev - 0.01) {
+        ref.tile.classList.remove('is-firing');
+        window.requestAnimationFrame(() => ref.tile.classList.add('is-firing'));
+      }
+      this.lastTriggerTimers.set(tr.sourceUid, tr.timer);
+    }
+  }
+
   private renderResult(): void {
     const res = this.store.lastResult;
     if (!res) {
@@ -1509,7 +1998,7 @@ export class DomScreens {
 
     const totalCrystals = res.doubledCrystals ? res.baseCrystals * 2 : res.baseCrystals;
     const canDouble =
-      this.hasRewardedAds() && !res.doubledCrystals && res.baseCrystals > 0;
+      !res.doubledCrystals && res.baseCrystals > 0 && this.callbacks.isRewardedAvailable();
     const loopNum = formatLoopNumeral(res.reachedLoop);
     const completedLoopHero = res.completedLoops > 0;
 

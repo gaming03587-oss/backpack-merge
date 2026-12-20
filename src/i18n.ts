@@ -1,6 +1,6 @@
-import { getBiomeForWave, type BiomeId } from './config/biomes';
+import { WAVES_PER_BIOME, getBiomeForWave, type BiomeId } from './config/biomes';
 import type { ModifierTag } from './config/modifiers';
-import type { ItemId, ModifierId, UpgradeId } from './types';
+import type { HeroClassId, ItemId, ModifierId, UpgradeId } from './types';
 
 export type Lang = 'ru' | 'en' | 'tr';
 
@@ -11,7 +11,7 @@ const LANG_CYCLE: readonly Lang[] = ['ru', 'en', 'tr'];
 let currentLang: Lang = 'ru';
 
 export function initLang(sdkLang?: string | null): Lang {
-  // На Яндекс Играх язык из ysdk.environment.i18n.lang имеет высший приоритет (требование модерации)
+  // Язык из SDK платформы (GamePush) имеет высший приоритет (требование модерации)
   if (sdkLang) {
     const rawSdk = sdkLang.toLowerCase().slice(0, 2);
     if (RU_LANGS.has(rawSdk)) {
@@ -88,14 +88,9 @@ const STRINGS = {
     poisonLabel: 'Яд',
     hpShort: 'ОЗ',
     blockedLabel: 'БЛОК',
-    badgeMerge: 'ПАРА',
     battleArenaLabel: 'Арена боя',
     soundLabel: 'Звук',
     langLabel: 'Язык',
-    statDmgShort: 'урн',
-    statArmorShort: 'броня',
-    statHealShort: 'леч.',
-    statPoisonShort: 'яд',
     emptyBagHint: 'Перетащи предмет с пояса в рюкзак',
     sell: 'Скупщик',
     sold: 'Пусто',
@@ -131,6 +126,8 @@ const STRINGS = {
     toastMerge: 'Уровень предмета повышен',
     toastNeedItem: 'Положи хотя бы один предмет в рюкзак',
     toastAdUnavailable: 'Реклама сейчас недоступна',
+    toastPurchaseFailed: 'Не удалось завершить покупку',
+    toastAllSlotsLocked: 'Все слоты заморожены',
     toastDoubled: 'Награда удвоена',
     toastUpgraded: 'Улучшено',
     toastWin: 'Победа',
@@ -176,6 +173,32 @@ const STRINGS = {
     lbAnonymous: 'Путник',
     lbYou: 'Вы',
     close: 'Закрыть',
+    iapBtn: 'Магазин',
+    iapTitle: 'Лавка казначея',
+    iapSubtitle: 'Поддержка игры и ускорение прокачки Кузницы',
+    iapLoading: 'Загрузка товаров…',
+    iapEmpty: 'Товары пока недоступны на этой площадке.',
+    iapOwned: 'Куплено',
+    iapRestore: 'Восстановить',
+    iapBadgeBest: 'Выгодно',
+    iapToastSuccess: 'Покупка получена!',
+    iapToastRestored: 'Покупки восстановлены',
+    iapToastNone: 'Новых покупок не найдено',
+    iapToastError: 'Не удалось завершить покупку',
+    iapNoAdsName: 'Без рекламы',
+    iapNoAdsDesc: 'Навсегда отключает межстраничную рекламу. Видео за награду остаются по желанию.',
+    iapStarterName: 'Набор путника',
+    iapStarterDesc: '+120 кристаллов и отключение межстраничной рекламы навсегда.',
+    iapShardsSmallName: 'Мешочек кристаллов',
+    iapShardsSmallDesc: '+60 кристаллов для улучшений в Кузнице наследия.',
+    iapShardsLargeName: 'Сундук кристаллов',
+    iapShardsLargeDesc: '+250 кристаллов для улучшений в Кузнице наследия.',
+    heroSelectLabel: 'Выбери героя',
+    recipesBtn: 'Рецепты',
+    recipesTitle: 'Рецепты крафта',
+    recipesSub: 'Перетащи два предмета одинакового уровня друг на друга в рюкзаке или на поясе, чтобы выковать легендарный артефакт.',
+    toastCraft: 'Выковано:',
+    craftedTag: 'Крафт',
   },
   en: {
     subtitle: 'Pack your gear, merge duplicates, and slay dungeon bosses',
@@ -200,14 +223,9 @@ const STRINGS = {
     poisonLabel: 'Poison',
     hpShort: 'HP',
     blockedLabel: 'BLOCK',
-    badgeMerge: 'MERGE',
     battleArenaLabel: 'Battle Arena',
     soundLabel: 'Sound',
     langLabel: 'Language',
-    statDmgShort: 'dmg',
-    statArmorShort: 'armor',
-    statHealShort: 'heal',
-    statPoisonShort: 'psn',
     emptyBagHint: 'Move an item from belt to backpack',
     sell: 'Sell',
     sold: 'Empty',
@@ -243,6 +261,8 @@ const STRINGS = {
     toastMerge: 'Gear upgraded',
     toastNeedItem: 'Place at least one item in the backpack',
     toastAdUnavailable: 'Ad unavailable right now',
+    toastPurchaseFailed: 'Could not complete purchase',
+    toastAllSlotsLocked: 'All slots are locked',
     toastDoubled: 'Shards doubled',
     toastUpgraded: 'Upgraded',
     toastWin: 'Victory',
@@ -288,6 +308,32 @@ const STRINGS = {
     lbAnonymous: 'Traveler',
     lbYou: 'You',
     close: 'Close',
+    iapBtn: 'Shop',
+    iapTitle: 'Treasury',
+    iapSubtitle: 'Support the game and speed up Forge upgrades',
+    iapLoading: 'Loading offers…',
+    iapEmpty: 'No offers are available on this platform yet.',
+    iapOwned: 'Owned',
+    iapRestore: 'Restore',
+    iapBadgeBest: 'Best Value',
+    iapToastSuccess: 'Purchase complete!',
+    iapToastRestored: 'Purchases restored',
+    iapToastNone: 'No new purchases found',
+    iapToastError: 'Could not complete purchase',
+    iapNoAdsName: 'No Ads',
+    iapNoAdsDesc: 'Permanently removes interstitial ads. Rewarded videos remain optional.',
+    iapStarterName: 'Starter Pack',
+    iapStarterDesc: '+120 shards and permanent removal of interstitial ads.',
+    iapShardsSmallName: 'Pouch of Shards',
+    iapShardsSmallDesc: '+60 shards for permanent Legacy Forge upgrades.',
+    iapShardsLargeName: 'Chest of Shards',
+    iapShardsLargeDesc: '+250 shards for permanent Legacy Forge upgrades.',
+    heroSelectLabel: 'Choose Hero',
+    recipesBtn: 'Recipes',
+    recipesTitle: 'Craft Recipes',
+    recipesSub: 'Drag two matching-level ingredients onto each other in your pack or belt to forge a legendary item.',
+    toastCraft: 'Forged:',
+    craftedTag: 'Crafted',
   },
   tr: {
     subtitle: 'Ekipmanını yerleştir, aynılarını birleştir ve bossları yen',
@@ -312,14 +358,9 @@ const STRINGS = {
     poisonLabel: 'Zehir',
     hpShort: 'Can',
     blockedLabel: 'BLOK',
-    badgeMerge: 'EŞ',
     battleArenaLabel: 'Savaş Arenası',
     soundLabel: 'Ses',
     langLabel: 'Dil',
-    statDmgShort: 'hsr',
-    statArmorShort: 'zırh',
-    statHealShort: 'iyil.',
-    statPoisonShort: 'zhr',
     emptyBagHint: 'Kemerden çantaya bir eşya taşı',
     sell: 'Sat',
     sold: 'Boş',
@@ -355,6 +396,8 @@ const STRINGS = {
     toastMerge: 'Eşya seviyesi yükseldi',
     toastNeedItem: 'Çantaya en az bir eşya koy',
     toastAdUnavailable: 'Reklam şu an kullanılamıyor',
+    toastPurchaseFailed: 'Satın alma tamamlanamadı',
+    toastAllSlotsLocked: 'Tüm yuvalar kilitli',
     toastDoubled: 'Ödül ikiye katlandı',
     toastUpgraded: 'Geliştirildi',
     toastWin: 'Zafer',
@@ -400,6 +443,32 @@ const STRINGS = {
     lbAnonymous: 'Gezgin',
     lbYou: 'Sen',
     close: 'Kapat',
+    iapBtn: 'Mağaza',
+    iapTitle: 'Hazine',
+    iapSubtitle: 'Oyunu destekle ve Ocak geliştirmelerini hızlandır',
+    iapLoading: 'Teklifler yükleniyor…',
+    iapEmpty: 'Bu platformda henüz teklif bulunmuyor.',
+    iapOwned: 'Alındı',
+    iapRestore: 'Geri Yükle',
+    iapBadgeBest: 'En İyi',
+    iapToastSuccess: 'Satın alma tamamlandı!',
+    iapToastRestored: 'Satın alımlar geri yüklendi',
+    iapToastNone: 'Yeni satın alım bulunamadı',
+    iapToastError: 'Satın alma tamamlanamadı',
+    iapNoAdsName: 'Reklamsız',
+    iapNoAdsDesc: 'Geçiş reklamlarını kalıcı olarak kaldırır. Ödüllü videolar isteğe bağlı kalır.',
+    iapStarterName: 'Başlangıç Paketi',
+    iapStarterDesc: '+120 kristal ve geçiş reklamlarının kalıcı olarak kaldırılması.',
+    iapShardsSmallName: 'Kristal Kesesi',
+    iapShardsSmallDesc: 'Miras Ocağı geliştirmeleri için +60 kristal.',
+    iapShardsLargeName: 'Kristal Sandığı',
+    iapShardsLargeDesc: 'Miras Ocağı geliştirmeleri için +250 kristal.',
+    heroSelectLabel: 'Kahraman Seç',
+    recipesBtn: 'Tarifler',
+    recipesTitle: 'Üretim Tarifleri',
+    recipesSub: 'Efsanevi eşya dövmek için çantada veya kemerde aynı seviyedeki iki malzemeyi üst üste sürükle.',
+    toastCraft: 'Dövüldü:',
+    craftedTag: 'Üretim',
   },
 } as const;
 
@@ -411,36 +480,90 @@ export function t(key: StringKey): string {
 
 const ITEM_TEXT: Record<Lang, Record<ItemId, { name: string; syn: string }>> = {
   ru: {
-    sword: { name: 'Меч', syn: '+20% урона за соседний Щит или Меч' },
-    dagger: { name: 'Кинжал', syn: '-10% КД (до -40%) за соседний Кинжал или Посох' },
+    sword: { name: 'Меч', syn: '+20% урона за соседнюю Броню или Меч' },
+    dagger: { name: 'Кинжал', syn: '-10% КД (до -40%) за соседний Кинжал или Яд' },
     axe: { name: 'Топор', syn: '+35% урона, если рядом нет другого оружия' },
     shield: { name: 'Щит', syn: 'Броня в начале боя и по КД • +25% за соседнее оружие' },
-    potion: { name: 'Зелье', syn: '+25% лечения за соседний Щит или Посох' },
+    potion: { name: 'Зелье', syn: '+25% лечения за Броню, Посох яда или Эликсир крови рядом' },
     poison_staff: { name: 'Посох яда', syn: '+1 яд (макс. +3) за соседнее Зелье или Кинжал' },
-    bow: { name: 'Лук', syn: '+15% шанса крита за пустую клетку рядом' },
-    power_rune: { name: 'Руна силы', syn: 'Соседним оружию, щитам и зельям: +18%×Ур. (без яда и рун)' },
+    bow: { name: 'Лук', syn: '+12% шанса крита за пустую клетку рядом' },
+    power_rune: { name: 'Руна силы', syn: 'Соседним оружию, броне и зельям: +18%×Ур. (без яда и рун)' },
+    helm: { name: 'Шлем рыцаря', syn: 'Броня на старте и по КД • +20% за Броню или Зелье рядом' },
+    vamp_fang: { name: 'Клык вампира', syn: 'Вампиризм 45% • +25% урона за Зелье или Яд рядом' },
+    fire_orb: { name: 'Сфера огня', syn: 'Пробивает 50% брони • +20% урона за Руну или Оружие' },
+    greatsword: { name: 'Двуручник', syn: 'Мощь 2×2 • +15% урона за соседнюю Броню или Руну' },
+    flame_blade: { name: 'Огненный клинок', syn: 'Пробивает 40% брони • +20% за Броню, Руну или Сферу огня' },
+    venom_fang: { name: 'Ядовитый клинок', syn: 'Удар +2 яда • -12% КД и +1 яд (до +2) за Кинжал, Зелье или Посох' },
+    aegis: { name: 'Эгида света', syn: 'Броня + шипы 30% • +18% за Оружие или Руну' },
+    blood_elixir: { name: 'Эликсир крови', syn: 'Хилит и тянет ОЗ • +22% за Броню, Посох яда или Клык вампира' },
   },
   en: {
-    sword: { name: 'Sword', syn: '+20% DMG per adjacent Shield or Sword' },
-    dagger: { name: 'Dagger', syn: '-10% CD (cap -40%) per adjacent Dagger or Staff' },
+    sword: { name: 'Sword', syn: '+20% DMG per adjacent Armor or Sword' },
+    dagger: { name: 'Dagger', syn: '-10% CD (cap -40%) per adjacent Dagger or Poison' },
     axe: { name: 'Axe', syn: '+35% DMG when no other weapon is adjacent' },
     shield: { name: 'Shield', syn: 'Armor at start & on CD • +25% per adjacent weapon' },
-    potion: { name: 'Potion', syn: '+25% Heal per adjacent Shield or Staff' },
+    potion: { name: 'Potion', syn: '+25% Heal per adjacent Armor, Poison Staff, or Blood Elixir' },
     poison_staff: { name: 'Poison Staff', syn: '+1 Poison (max +3) per adjacent Potion or Dagger' },
-    bow: { name: 'Bow', syn: '+15% Crit per empty side slot' },
-    power_rune: { name: 'Power Rune', syn: 'Adjacent weapons, shields & potions: +18%×Lv (no poison/runes)' },
+    bow: { name: 'Bow', syn: '+12% Crit per empty side slot' },
+    power_rune: { name: 'Power Rune', syn: 'Adjacent weapons, armor & heals: +18%×Lv (no poison/runes)' },
+    helm: { name: 'Knight Helm', syn: 'Armor at start & on CD • +20% per adjacent Armor or Potion' },
+    vamp_fang: { name: 'Vampire Fang', syn: '45% Lifesteal • +25% DMG per adjacent Potion or Poison' },
+    fire_orb: { name: 'Fire Orb', syn: '50% Armor Pierce • +20% DMG per adjacent Rune or Weapon' },
+    greatsword: { name: 'Greatsword', syn: 'Heavy 2×2 blade • +15% DMG per adjacent Armor or Rune' },
+    flame_blade: { name: 'Flame Blade', syn: '40% Armor Pierce • +20% per Armor, Rune, or Fire Orb' },
+    venom_fang: { name: 'Venom Blade', syn: 'Strike +2 Poison • -12% CD & +1 Poison (max +2) per Dagger, Potion, or Staff' },
+    aegis: { name: 'Radiant Aegis', syn: 'Armor + 30% Thorns • +18% per Weapon or Rune' },
+    blood_elixir: { name: 'Blood Elixir', syn: 'Heals & drains foe HP • +22% per Armor, Poison Staff, or Vamp Fang' },
   },
   tr: {
-    sword: { name: 'Kılıç', syn: 'Komşu her Kalkan veya Kılıç başına +%20 hasar' },
-    dagger: { name: 'Hançer', syn: 'Komşu her Hançer veya Asa başına -%10 BS (maks. -%40)' },
+    sword: { name: 'Kılıç', syn: 'Komşu her Zırh veya Kılıç başına +%20 hasar' },
+    dagger: { name: 'Hançer', syn: 'Komşu her Hançer veya Zehir başına -%10 BS (maks. -%40)' },
     axe: { name: 'Balta', syn: 'Yanında başka silah yoksa +%35 hasar' },
     shield: { name: 'Kalkan', syn: 'Savaş başında ve BS’de Zırh • komşu her silah için +%25' },
-    potion: { name: 'İksir', syn: 'Komşu her Kalkan veya Asa için +%25 iyileşme' },
+    potion: { name: 'İksir', syn: 'Komşu Zırh, Zehir Asası veya Kan İksiri için +%25 iyileşme' },
     poison_staff: { name: 'Zehir Asası', syn: 'Komşu her İksir veya Hançer için +1 zehir (maks. +3)' },
-    bow: { name: 'Yay', syn: 'Komşu her boş yuva için +%15 kritik şansı' },
-    power_rune: { name: 'Güç Rünü', syn: 'Komşu silah, kalkan ve iksirlere +%18×Sv (zehir ve rün hariç)' },
+    bow: { name: 'Yay', syn: 'Komşu her boş yuva için +%12 kritik şansı' },
+    power_rune: { name: 'Güç Rünü', syn: 'Komşu silah, zırh ve iksirlere +%18×Sv (zehir ve rün hariç)' },
+    helm: { name: 'Şövalye Miğferi', syn: 'Başlangıçta ve BS’de Zırh • komşu Zırh veya İksir için +%20' },
+    vamp_fang: { name: 'Vampir Dişi', syn: '%45 Can Çalma • komşu İksir veya Zehir için +%25' },
+    fire_orb: { name: 'Ateş Küresi', syn: '%50 Zırh Delme • komşu Rün veya Silah için +%20' },
+    greatsword: { name: 'Çift Elli Kılıç', syn: 'Güçlü 2×2 kılıç • komşu Zırh veya Rün için +%15' },
+    flame_blade: { name: 'Alev Kılıcı', syn: '%40 Zırh Delme • komşu Zırh, Rün veya Ateş Küresi için +%20' },
+    venom_fang: { name: 'Zehir Hançeri', syn: 'Vuruş +2 Zehir • Hançer, İksir veya Asa için -%12 BS ve +1 Zehir (maks. +2)' },
+    aegis: { name: 'Işık Kalkanı', syn: 'Zırh + %30 Diken • Silah veya Rün için +%18' },
+    blood_elixir: { name: 'Kan İksiri', syn: 'İyileştirir ve can emer • Zırh, Zehir Asası veya Vampir Dişi için +%22' },
   },
 };
+
+const HERO_TEXT: Record<Lang, Record<HeroClassId, { name: string; title: string; perk: string }>> = {
+  ru: {
+    knight: { name: 'Рыцарь', title: 'Стальной оплот', perk: '+20 ОЗ · +12 брони в начале боя · Меч + Щит' },
+    rogue: { name: 'Разбойник', title: 'Тень клинка', perk: '+12% крит · -10% КД оружия · +3g · 2× Кинжал' },
+    alchemist: { name: 'Алхимик', title: 'Мастер склянок', perk: '+15 ОЗ · +3 яда врагу на старте · +20% яд/хил' },
+  },
+  en: {
+    knight: { name: 'Knight', title: 'Iron Bulwark', perk: '+20 HP · +12 Start Armor · Sword + Shield' },
+    rogue: { name: 'Rogue', title: 'Shadow Blade', perk: '+12% Crit · -10% Weapon CD · +3g · 2× Dagger' },
+    alchemist: { name: 'Alchemist', title: 'Plague Brewer', perk: '+15 HP · +3 Start Enemy Poison · +20% Poison & Heal' },
+  },
+  tr: {
+    knight: { name: 'Şövalye', title: 'Demir Siper', perk: '+20 Can · +12 Başlangıç Zırhı · Kılıç + Kalkan' },
+    rogue: { name: 'Haydut', title: 'Gölge Bıçağı', perk: '+%12 Kritik · -%10 Silah BS · +3g · 2× Hançer' },
+    alchemist: { name: 'Simyacı', title: 'İksir Ustası', perk: '+15 Can · Düşmana +3 Zehir · +%20 Zehir/İyileşme' },
+  },
+};
+
+export function tHeroName(id: HeroClassId): string {
+  return HERO_TEXT[currentLang][id].name;
+}
+
+export function tHeroTitle(id: HeroClassId): string {
+  return HERO_TEXT[currentLang][id].title;
+}
+
+export function tHeroPerk(id: HeroClassId): string {
+  return HERO_TEXT[currentLang][id].perk;
+}
 
 export function tItemName(id: ItemId): string {
   return ITEM_TEXT[currentLang][id].name;
@@ -480,7 +603,7 @@ export function tUpgradeName(id: UpgradeId): string {
 export function tUpgradeDesc(id: UpgradeId, k: number): string {
   if (currentLang === 'ru') {
     switch (id) {
-      case 'max_hp': return `${100 + 15 * k} ОЗ (+15 за Ур.)`;
+      case 'max_hp': return `${100 + 15 * k} ОЗ (+15 за ур.)`;
       case 'start_gold': return `${10 + 3 * k} золота на старте (+3g)`;
       case 'dmg_mult': return `+${k * 5}% к урону оружия`;
       case 'def_mult': return `+${k * 6}% к броне и зельям`;
@@ -490,16 +613,16 @@ export function tUpgradeDesc(id: UpgradeId, k: number): string {
   }
   if (currentLang === 'tr') {
     switch (id) {
-      case 'max_hp': return `${100 + 15 * k} Maks. Can (+15/Sv.)`;
+      case 'max_hp': return `${100 + 15 * k} Maks. Can (+15/sv)`;
       case 'start_gold': return `Başlangıçta ${10 + 3 * k} altın (+3g)`;
       case 'dmg_mult': return `Silah hasarı +%${k * 5}`;
       case 'def_mult': return `Zırh ve iksir +%${k * 6}`;
       case 'lucky_shop':
-        return `Dükkanda %${k * 4} Sv.2 şansı${k >= 3 ? ' · 1. yenileme 0g' : ' (Sv.3: 1. yenileme 0g)'}`;
+        return `Dükkanda %${k * 4} L2 şansı${k >= 3 ? ' · 1. yenileme 0g' : ' (Sv.3: 1. yenileme 0g)'}`;
     }
   }
   switch (id) {
-    case 'max_hp': return `${100 + 15 * k} Max HP (+15/Lv.)`;
+    case 'max_hp': return `${100 + 15 * k} Max HP (+15/lv)`;
     case 'start_gold': return `${10 + 3 * k} starting gold (+3g)`;
     case 'dmg_mult': return `+${k * 5}% weapon damage`;
     case 'def_mult': return `+${k * 6}% armor & healing`;
@@ -595,8 +718,8 @@ export function tEnemyName(wave: number, isBoss: boolean): string {
   const biome = getBiomeForWave(w).id;
   const group = ENEMY_NAMES[currentLang][biome];
   if (isBoss) return group.boss;
-  const idx = (w - 1) % group.regular.length;
-  return group.regular[idx];
+  const slotInBiome = (w - 1) % WAVES_PER_BIOME;
+  return group.regular[slotInBiome % group.regular.length];
 }
 
 const MODIFIER_TAG_TEXT: Record<Lang, Record<ModifierTag, string>> = {

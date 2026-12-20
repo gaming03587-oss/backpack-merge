@@ -89,20 +89,61 @@ function drawTavern(
   ctx.fillRect(0, 0, colW, wallBottom);
   ctx.fillRect(w - colW, 0, colW, wallBottom);
 
-  // Подвесной фонарь под балкой
-  const sway = Math.sin(elapsed * 1.4) * 3;
-  const lx = w * 0.34 + sway;
-  const ly = 56;
-  ctx.strokeStyle = '#1a130e';
-  ctx.lineWidth = 2;
+  // Подвесной фонарь под балкой -> кованая люстра со свечами
+  const sway = Math.sin(elapsed * 1.15) * 4;
+  const cx = w * 0.5 + sway;
+  const cy = Math.min(82, h * 0.17);
+  ctx.strokeStyle = '#120c08';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(w * 0.34, 24);
-  ctx.lineTo(lx, ly);
+  ctx.moveTo(w * 0.5, 22);
+  ctx.lineTo(cx, cy);
   ctx.stroke();
-  ctx.fillStyle = '#291f17';
-  ctx.fillRect(lx - 6, ly, 12, 14);
-  ctx.fillStyle = 'rgba(242, 193, 78, 0.72)';
-  ctx.fillRect(lx - 3, ly + 3, 6, 8);
+  const ringW = Math.min(86, w * 0.18);
+  ctx.strokeStyle = '#261d16';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 6, ringW / 2, 7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  for (const offset of [-0.82, -0.28, 0.28, 0.82]) {
+    const fx = cx + (ringW / 2) * offset;
+    const fy = cy + 2 + (Math.abs(offset) < 0.5 ? 4 : 0);
+    const fl = Math.sin(elapsed * 8.5 + offset * 9) * 1.4;
+    const halo = ctx.createRadialGradient(fx, fy - 4, 1, fx, fy - 4, 24);
+    halo.addColorStop(0, 'rgba(255, 204, 102, 0.36)');
+    halo.addColorStop(1, 'rgba(255, 170, 50, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(fx, fy - 4, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8dcc4';
+    ctx.fillRect(fx - 1.5, fy - 3, 3, 6);
+    ctx.fillStyle = '#ffcf5c';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy - 6, 2.2, 3.8 + fl * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Гильдейское знамя на стене
+  for (const bx of [w * 0.33, w * 0.67]) {
+    const bw = Math.min(28, w * 0.055);
+    const bh = Math.min(64, h * 0.14);
+    const by = 40;
+    ctx.fillStyle = '#4f1b19';
+    ctx.beginPath();
+    ctx.moveTo(bx - bw / 2, by);
+    ctx.lineTo(bx + bw / 2, by);
+    ctx.lineTo(bx + bw / 2, by + bh - 12);
+    ctx.lineTo(bx, by + bh);
+    ctx.lineTo(bx - bw / 2, by + bh - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(217, 164, 65, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#8c6a3e';
+    ctx.fillRect(bx - bw / 2 - 4, by - 3, bw + 8, 4);
+  }
 
   // Арочные окна с ночным небом и звёздами
   const winW = Math.min(54, w * 0.11);
@@ -201,62 +242,45 @@ function drawTavern(
   ctx.lineTo(barrelX + 12, barrelY + 23);
   ctx.stroke();
 
-  // Дощатый пол
+  // Перспективный дощатый пол
   const floorGrad = ctx.createLinearGradient(0, wallBottom, 0, h);
-  floorGrad.addColorStop(0, '#2a1d14');
-  floorGrad.addColorStop(0.5, '#1f150f');
-  floorGrad.addColorStop(1, '#120c08');
+  floorGrad.addColorStop(0, '#302016');
+  floorGrad.addColorStop(0.42, '#221710');
+  floorGrad.addColorStop(1, '#100a06');
   ctx.fillStyle = floorGrad;
   ctx.fillRect(0, wallBottom, w, h - wallBottom);
 
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
-  ctx.lineWidth = 1;
-  for (let y = wallBottom + 16; y < h; y += 22) {
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
+  ctx.lineWidth = 1.2;
+  for (let i = -7; i <= 7; i++) {
+    const topX = w * 0.5 + i * (w * 0.085);
+    const botX = w * 0.5 + i * (w * 0.165);
+    ctx.beginPath();
+    ctx.moveTo(topX, wallBottom);
+    ctx.lineTo(botX, h);
+    ctx.stroke();
+  }
+  for (let y = wallBottom + 18; y < h; y += 26) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
 
-  // Лёгкая перспектива досок пола
-  const vanishX = w * 0.5;
-  const vanishY = wallBottom - Math.max(220, h * 0.55);
-  const plankCols = Math.max(6, Math.round(w / 96));
-  const floorSpan = Math.max(1, h - vanishY);
-  const topT = (wallBottom - vanishY) / floorSpan;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
-  for (let i = -plankCols; i <= plankCols; i++) {
-    const bottomX = vanishX + i * (w / plankCols) * 1.15;
-    const topX = vanishX + (bottomX - vanishX) * topT;
-    ctx.beginPath();
-    ctx.moveTo(topX, wallBottom);
-    ctx.lineTo(bottomX, h);
-    ctx.stroke();
-  }
-
-  // Отблеск очага
-  const glowAlpha = 0.12 + Math.sin(elapsed * 5.2) * 0.02;
-  const glow = ctx.createRadialGradient(w * 0.5, wallBottom - 10, 10, w * 0.5, floorY, w * 0.48);
-  glow.addColorStop(0, `rgba(235, 152, 58, ${glowAlpha.toFixed(3)})`);
+  // Тёплый отблеск очага и мягкая виньетка по краям
+  const glowAlpha = 0.2 + Math.sin(elapsed * 5.2) * 0.025;
+  const glow = ctx.createRadialGradient(w * 0.5, wallBottom - 8, 12, w * 0.5, floorY, w * 0.52);
+  glow.addColorStop(0, `rgba(245, 158, 56, ${glowAlpha.toFixed(3)})`);
+  glow.addColorStop(0.55, `rgba(196, 98, 28, ${(glowAlpha * 0.35).toFixed(3)})`);
   glow.addColorStop(1, 'rgba(235, 152, 58, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
 
-  // Тёплые пылинки и искры очага
-  for (let i = 0; i < 14; i++) {
-    const cycle = (elapsed * (0.11 + (i % 4) * 0.032) + i * 0.19) % 1;
-    const spread = ((i * 61) % 72) / 100 - 0.36;
-    const mx = w * (0.5 + spread) + Math.sin(elapsed * (0.85 + (i % 3) * 0.28) + i * 1.7) * 14;
-    const my = wallBottom - 6 - cycle * Math.max(90, wallBottom * 0.88);
-    const isEmber = i % 3 === 0;
-    const alpha = Math.sin(cycle * Math.PI) * (isEmber ? 0.58 : 0.3);
-    ctx.fillStyle = isEmber
-      ? `rgba(246, 192, 92, ${alpha.toFixed(3)})`
-      : `rgba(234, 154, 78, ${alpha.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(mx, my, isEmber ? 1.9 : 1.3, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const edgeVig = ctx.createRadialGradient(w * 0.5, floorY - 24, Math.min(w, h) * 0.22, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+  edgeVig.addColorStop(0, 'rgba(0,0,0,0)');
+  edgeVig.addColorStop(1, 'rgba(8,5,3,0.58)');
+  ctx.fillStyle = edgeVig;
+  ctx.fillRect(0, 0, w, h);
 }
 
 /* ==================== 2. ЗАБЫТЫЙ СКЛЕП ==================== */
@@ -393,22 +417,6 @@ function drawCrypt(
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
-    ctx.stroke();
-  }
-
-  // Перспективные швы каменных плит
-  const vanishX = w * 0.5;
-  const vanishY = wallBottom - Math.max(240, h * 0.6);
-  const slabCols = Math.max(6, Math.round(w / 110));
-  const floorSpan = Math.max(1, h - vanishY);
-  const topT = (wallBottom - vanishY) / floorSpan;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-  for (let i = -slabCols; i <= slabCols; i++) {
-    const bottomX = vanishX + i * (w / slabCols) * 1.1;
-    const topX = vanishX + (bottomX - vanishX) * topT;
-    ctx.beginPath();
-    ctx.moveTo(topX, wallBottom);
-    ctx.lineTo(bottomX, h);
     ctx.stroke();
   }
 

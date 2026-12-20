@@ -1,0 +1,949 @@
+{
+  "updated_at": "2026-12-20T23:22:27+03:00",
+  "project": {
+    "name": "Backpack Merge",
+    "titles": {
+      "ru": "Backpack Merge: Рюкзак Героя",
+      "en": "Backpack Merge: Hero's Pack",
+      "tr": "Backpack Merge: Kahramanın Çantası"
+    },
+    "repo_path": "C:\\Users\\dcp\\backpack-merge",
+    "gp_repo_path": "C:\\Users\\dcp\\backpack-merge-gp",
+    "version": "0.1.0",
+    "notes": "HTML5 merge/auto-battler игра (TypeScript + Vite). Основной канал публикации — GamePush, также загружено на itch.io и VK.",
+    "quick_folders": [
+      {
+        "id": "desktop_bpm_v",
+        "label": "Desktop/bpm_v",
+        "path": "C:\\Users\\dcp\\Desktop\\bpm_v",
+        "exists": true
+      },
+      {
+        "id": "vk_assets",
+        "label": "store-assets/vk",
+        "path": "C:\\Users\\dcp\\backpack-merge\\store-assets\\vk",
+        "exists": true
+      },
+      {
+        "id": "upload_v14",
+        "label": "upload-v14",
+        "path": "C:\\Users\\dcp\\backpack-merge\\upload-v14",
+        "exists": true
+      },
+      {
+        "id": "gp_repo",
+        "label": "backpack-merge-gp",
+        "path": "C:\\Users\\dcp\\backpack-merge-gp",
+        "exists": true
+      },
+      {
+        "id": "repo",
+        "label": "backpack-merge",
+        "path": "C:\\Users\\dcp\\backpack-merge",
+        "exists": true
+      }
+    ]
+  },
+  "platforms": [
+    {
+      "id": "gamepush",
+      "name": "GamePush",
+      "short_name": "GP",
+      "project_id": "35502",
+      "status": "rejected",
+      "moderation_status": "rejected",
+      "url": "https://s3.eponesh.com/games/35502/v4/",
+      "draft_url": "https://s3.eponesh.com/games/draft/35502/v5/",
+      "panel_url": "https://gamepush.com/panel/projects/35502/distribution/",
+      "uploaded_version": "v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip)",
+      "notes": "Разработчик: Oakward Games, возраст: 6+. Дистрибуция отклонена («не соответствует минимальному качеству»), отправлена апелляция на official@gamepush.com (v4) + follow-up (draft v5). В Public Zone: 3/3 категорий, 3/10 тегов, 10/10 ключевых слов. Каналы дистрибуции не активны.",
+      "last_checked": "2026-12-20T23:10:24+03:00",
+      "http_status": 200,
+      "last_check": {
+        "checked_at": "2026-12-20T23:10:24+03:00",
+        "urls": {
+          "draft_url": {
+            "url": "https://s3.eponesh.com/games/draft/35502/v5/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://s3.eponesh.com/games/draft/35502/v5/",
+            "error": "",
+            "latency_ms": 50,
+            "checked_at": "2026-12-20T23:10:20+03:00"
+          },
+          "panel_url": {
+            "url": "https://gamepush.com/panel/projects/35502/hosting/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://gamepush.com/panel/projects/35502/hosting/",
+            "error": "",
+            "latency_ms": 262,
+            "checked_at": "2026-12-20T23:10:20+03:00"
+          },
+          "url": {
+            "url": "https://s3.eponesh.com/games/35502/v4/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://s3.eponesh.com/games/35502/v4/",
+            "error": "",
+            "latency_ms": 350,
+            "checked_at": "2026-12-20T23:10:20+03:00"
+          }
+        }
+      },
+      "checklist": [
+        {
+          "id": "gp-screenshots",
+          "label": "Скриншоты RU/EN загружены (1280x720, 4 шт. в upload-v14)",
+          "done": true,
+          "category": "assets",
+          "note": ""
+        },
+        {
+          "id": "gp-bg",
+          "label": "Фоны assets/bg/* включены в билд (citadel, crypt, forest, menu_cover, tavern)",
+          "done": true,
+          "category": "build",
+          "note": ""
+        },
+        {
+          "id": "gp-ads",
+          "label": "Реклама / preloader / interstitial (cooldown 90s) и 4 rewarded слота настроены",
+          "done": true,
+          "category": "sdk",
+          "note": ""
+        },
+        {
+          "id": "gp-cloud-save",
+          "label": "Облачное сохранение (ключ save) подключено в gamepush.ts",
+          "done": true,
+          "category": "sdk",
+          "note": ""
+        },
+        {
+          "id": "gp-leaderboard",
+          "label": "Таблица лидеров (score, DESC, limit 10, withMe: first) проверена",
+          "done": true,
+          "category": "sdk",
+          "note": ""
+        },
+        {
+          "id": "gp-iap",
+          "label": "IAP теги настроены (starter_pack, no_ads, shards_small, shards_large)",
+          "done": false,
+          "category": "monetization",
+          "note": ""
+        },
+        {
+          "id": "gp-reply",
+          "label": "Получен ответ от модерации GamePush (official@gamepush.com)",
+          "done": false,
+          "category": "moderation",
+          "note": ""
+        }
+      ],
+      "moderation_events": [
+        {
+          "id": "gp-evt-1",
+          "date": "2026-12-18T12:00:00-06:00",
+          "type": "rejection",
+          "title": "Раннее отклонение модерации",
+          "body": "«Игра не подходит для дистрибуции: на данный момент игра не соответствует минимальному качеству, которое мы ожидаем от проектов по распространению; предложено публиковать самостоятельно через единый SDK.» После этого добавлены фоны, обновлён UI и собрана v14 (загружена как v5).",
+          "source": "moderation"
+        },
+        {
+          "id": "gp-evt-2",
+          "date": "2026-12-19T13:51:00-06:00",
+          "type": "appeal",
+          "title": "Письмо-апелляция в official@gamepush.com",
+          "body": "Отправлена апелляция на повторную проверку с ссылкой на опубликованную версию v4 (https://s3.eponesh.com/games/35502/v4/). Thread ID: 1a28fdc6df8631b9.",
+          "source": "email:thread:1a28fdc6df8631b9"
+        },
+        {
+          "id": "gp-evt-3",
+          "date": "2026-12-19T15:47:00-06:00",
+          "type": "update",
+          "title": "Follow-up письмо со ссылкой на draft v5",
+          "body": "Отправлено уточнение со ссылкой на новый черновик v5 (https://s3.eponesh.com/games/draft/35502/v5/). Message ID: 1a290462d03d631d.",
+          "source": "email:msg:1a290462d03d631d"
+        }
+      ]
+    },
+    {
+      "id": "itchio",
+      "name": "itch.io",
+      "short_name": "itch",
+      "project_id": "5673861",
+      "status": "published",
+      "moderation_status": "published",
+      "url": "https://gaming03587-oss.itch.io/backpack-merge",
+      "draft_url": "https://itch.io/game/summary/5673861",
+      "panel_url": "https://itch.io/game/edit/5673861",
+      "uploaded_version": "backpack-merge-gp-v14.zip (781 KB, 20.12.2026 01:20)",
+      "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280×720 (Mobile friendly + Fullscreen). Статистика: 1 просмотр, 1 запуск в браузере, 126 показов за 7д (CTR 0.79%). Внимание: не настроены платежи (Suggested $2.00, но $0 or donate работает); не выбран AI generation disclosure.",
+      "last_checked": "",
+      "http_status": null,
+      "last_check": {},
+      "checklist": [
+        {
+          "id": "itch-zip",
+          "label": "HTML5 embed zip загружен с index.html в корне архива",
+          "done": true,
+          "category": "build",
+          "note": ""
+        },
+        {
+          "id": "itch-viewport",
+          "label": "Viewport / размер фрейма и мобильная адаптивность проверены",
+          "done": true,
+          "category": "qa",
+          "note": "1280x720 + mobile friendly + fullscreen"
+        },
+        {
+          "id": "itch-cover",
+          "label": "Обложка и скриншоты добавлены на страницу itch.io",
+          "done": true,
+          "category": "assets",
+          "note": "Обложка + 4 скриншота 1280x720 загружены"
+        },
+        {
+          "id": "itch-tags",
+          "label": "Теги и жанр настроены (merge, strategy, rpg, html5)",
+          "done": true,
+          "category": "store",
+          "note": "Жанр Strategy + теги roguelite, auto-battler, fantasy, dungeon, html5, singleplayer"
+        },
+        {
+          "id": "itch-desc",
+          "label": "Описание RU/EN заполнено (можно взять из store-assets/STORE_COPY.md)",
+          "done": true,
+          "category": "store",
+          "note": "EN описание + How to Play заполнены"
+        },
+        {
+          "id": "itch-pricing",
+          "label": "Цена / модель распространения выбрана (Free / Donation)",
+          "done": true,
+          "category": "store",
+          "note": "$0 or donate"
+        },
+        {
+          "id": "itch-url",
+          "label": "URL страницы добавлен в трекер для автопроверки",
+          "done": true,
+          "category": "moderation",
+          "note": ""
+        }
+      ],
+      "moderation_events": [
+        {
+          "id": "itchio-evt-1",
+          "date": "2026-12-20T01:20:00+03:00",
+          "type": "approval",
+          "title": "Опубликовано на itch.io (ID 5673861)",
+          "body": "Загружен backpack-merge-gp-v14.zip (781 KB), статус Public / Released. Выявлены пробелы витрины: пустое описание, нет жанра/тегов, 0 скриншотов, не заполнен AI disclosure.",
+          "source": "itch.io/dashboard"
+        },
+        {
+          "id": "itchio-evt-2",
+          "date": "2026-12-20T23:20:00+03:00",
+          "type": "update",
+          "title": "Витрина itch.io заполнена и проверена",
+          "body": "Добавлено EN описание и How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280×720. Сохранено и проверено на https://gaming03587-oss.itch.io/backpack-merge. Осталось вручную указать AI disclosure (если нужно).",
+          "source": "browser"
+        }
+      ]
+    },
+    {
+      "id": "vk",
+      "name": "VK Games",
+      "short_name": "VK",
+      "project_id": "54980034",
+      "status": "in_review",
+      "moderation_status": "in_review",
+      "url": "https://vk.com/app54980034",
+      "draft_url": "https://gaming03587-oss.github.io/backpack-merge/",
+      "panel_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
+      "uploaded_version": "GitHub Pages (gaming03587-oss.github.io/backpack-merge/)",
+      "notes": "Company: Oakward Games. Доступность: Включено (непроверенное, по ссылке). Статус проверки ВК: Mobile=Проверка, m.web=Проверка, Web=-. ОК: не подано. ВАЖНО: iframe указывает на GitHub Pages ветки main (без фонов/классов из v14/v15) — нужно проверить, что именно видят модераторы!",
+      "last_checked": "",
+      "http_status": null,
+      "last_check": {},
+      "checklist": [
+        {
+          "id": "vk-appid",
+          "label": "App ID и ссылка приложения VK добавлены в трекер",
+          "done": true,
+          "category": "store",
+          "note": "App ID 54980034"
+        },
+        {
+          "id": "vk-lottie",
+          "label": "Launch icon Lottie (store-assets/vk/launch-icon-96x96.json) готов",
+          "done": true,
+          "category": "assets",
+          "note": ""
+        },
+        {
+          "id": "vk-snippet",
+          "label": "Сниппет 1120x630 (store-assets/vk/snippet-1120x630.png) готов",
+          "done": true,
+          "category": "assets",
+          "note": ""
+        },
+        {
+          "id": "vk-covers",
+          "label": "Обложки 1200x600 и 600x1200 (store-assets/vk/) готовы",
+          "done": true,
+          "category": "assets",
+          "note": ""
+        },
+        {
+          "id": "vk-screenshots",
+          "label": "Скриншоты (1200x600, 600x1200, 1280x720) готовы в store-assets/vk/",
+          "done": true,
+          "category": "assets",
+          "note": ""
+        },
+        {
+          "id": "vk-bridge",
+          "label": "Проверка VK Bridge / GamePush SDK внутри VK iframe",
+          "done": false,
+          "category": "sdk",
+          "note": ""
+        },
+        {
+          "id": "vk-feedback",
+          "label": "Получен ответ модерации VK Games",
+          "done": false,
+          "category": "moderation",
+          "note": ""
+        }
+      ],
+      "moderation_events": [
+        {
+          "id": "vk-evt-1",
+          "date": "2026-12-20T01:32:00+03:00",
+          "type": "note",
+          "title": "Приложение VK создано (ID 54980034)",
+          "body": "Создано приложение Backpack Merge в dev.vk.ru (Oakward Games).",
+          "source": "dev.vk.ru/history"
+        },
+        {
+          "id": "vk-evt-2",
+          "date": "2026-12-20T01:48:00+03:00",
+          "type": "update",
+          "title": "Приложение включено на всех пользователей",
+          "body": "Статус: Непроверенное приложение (доступно по ссылке). URL хостинга: https://gaming03587-oss.github.io/backpack-merge/",
+          "source": "dev.vk.ru/history"
+        },
+        {
+          "id": "vk-evt-3",
+          "date": "2026-12-20T01:50:00+03:00",
+          "type": "submission",
+          "title": "Отправлено на проверку модерации VK",
+          "body": "Платформы: Mob.Web, Android, Web. Площадка: ВКонтакте. Ответ модератора пока не получен.",
+          "source": "dev.vk.ru/moderation"
+        },
+        {
+          "id": "vk-evt-4",
+          "date": "2026-12-20T23:20:00+03:00",
+          "type": "note",
+          "title": "Критическая находка: GitHub Pages отдавал /src/main.ts (404)",
+          "body": "https://gaming03587-oss.github.io/backpack-merge/ (URL для iframe VK) отдавал сырой index.html из корня ветки main вместо собранного dist/ — игра не запускалась. Запущено переключение GitHub Pages на GitHub Actions.",
+          "source": "browser"
+        },
+        {
+          "id": "vk-evt-b94f079a",
+          "date": "2026-12-20T23:22:00+03:00",
+          "type": "update",
+          "title": "GitHub Pages починен и проверен (0 ошибок)",
+          "body": "Перезапущен workflow pages.yml (Run #2, ID 50675222297): build 12s + deploy 9s. Проверено на https://gaming03587-oss.github.io/backpack-merge/ — HTTP 200 на HTML/JS/CSS, 0 ошибок в консоли, игра и GamePush SDK загружаются корректно.",
+          "source": "github-actions"
+        }
+      ]
+    }
+  ],
+  "versions": [
+    {
+      "id": "gp_repo_dist:dist.zip",
+      "source": "gp_repo_dist",
+      "source_label": "backpack-merge-gp",
+      "name": "dist.zip",
+      "path": "C:\\Users\\dcp\\backpack-merge-gp\\dist.zip",
+      "size_bytes": 806551,
+      "modified_at": "2026-12-20T00:27:23+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-Bx8K6CBM.js",
+          "size": 229283
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DYpjqyD6.css",
+          "size": 48082
+        }
+      ],
+      "total_js_bytes": 229283,
+      "total_css_bytes": 48082,
+      "files": [
+        "index.html",
+        "assets/index-Bx8K6CBM.js",
+        "assets/index-DYpjqyD6.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-20T00:27:23+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
+    {
+      "id": "repo_dist:dist.zip",
+      "source": "repo_dist",
+      "source_label": "backpack-merge",
+      "name": "dist.zip",
+      "path": "C:\\Users\\dcp\\backpack-merge\\dist.zip",
+      "size_bytes": 56516,
+      "modified_at": "2026-12-20T00:19:45+03:00",
+      "has_index_html": true,
+      "bg_assets": [],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-CPJBuhsk.js",
+          "size": 152911
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DQMIuz1O.css",
+          "size": 31253
+        }
+      ],
+      "total_js_bytes": 152911,
+      "total_css_bytes": 31253,
+      "files": [
+        "index.html",
+        "assets/index-CPJBuhsk.js",
+        "assets/index-DQMIuz1O.css"
+      ],
+      "file_count": 3,
+      "error": "",
+      "modified": "2026-12-20T00:19:45+03:00",
+      "has_bg": false,
+      "has_items": false,
+      "asset_summary": "3 файлов, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp-v14.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp-v14.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp-v14.zip",
+      "size_bytes": 799521,
+      "modified_at": "2026-12-19T21:57:18+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-Ch3Cmn04.js",
+          "size": 211621
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DKWbwqhv.css",
+          "size": 43683
+        }
+      ],
+      "total_js_bytes": 211621,
+      "total_css_bytes": 43683,
+      "files": [
+        "index.html",
+        "assets/index-Ch3Cmn04.js",
+        "assets/index-DKWbwqhv.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-19T21:57:18+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
+    {
+      "id": "upload_v14:backpack-merge-gp-v14.zip",
+      "source": "upload_v14",
+      "source_label": "upload-v14",
+      "name": "backpack-merge-gp-v14.zip",
+      "path": "C:\\Users\\dcp\\backpack-merge\\upload-v14\\backpack-merge-gp-v14.zip",
+      "size_bytes": 799521,
+      "modified_at": "2026-12-19T21:57:18+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-Ch3Cmn04.js",
+          "size": 211621
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DKWbwqhv.css",
+          "size": 43683
+        }
+      ],
+      "total_js_bytes": 211621,
+      "total_css_bytes": 43683,
+      "files": [
+        "index.html",
+        "assets/index-Ch3Cmn04.js",
+        "assets/index-DKWbwqhv.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-19T21:57:18+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp-v13.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp-v13.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp-v13.zip",
+      "size_bytes": 799435,
+      "modified_at": "2026-12-19T21:08:55+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-Bst388qY.js",
+          "size": 211381
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DKWbwqhv.css",
+          "size": 43683
+        }
+      ],
+      "total_js_bytes": 211381,
+      "total_css_bytes": 43683,
+      "files": [
+        "index.html",
+        "assets/index-Bst388qY.js",
+        "assets/index-DKWbwqhv.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-19T21:08:55+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp-v12.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp-v12.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp-v12.zip",
+      "size_bytes": 799343,
+      "modified_at": "2026-12-19T20:58:47+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-DBWEEg7F.js",
+          "size": 211085
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DKWbwqhv.css",
+          "size": 43683
+        }
+      ],
+      "total_js_bytes": 211085,
+      "total_css_bytes": 43683,
+      "files": [
+        "index.html",
+        "assets/index-DBWEEg7F.js",
+        "assets/index-DKWbwqhv.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-19T20:58:47+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp-v11.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp-v11.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp-v11.zip",
+      "size_bytes": 871198,
+      "modified_at": "2026-12-19T20:43:39+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [
+        "aegis.jpg",
+        "axe.jpg",
+        "blood_elixir.jpg",
+        "bow.jpg",
+        "dagger.jpg",
+        "flame_blade.jpg",
+        "poison_staff.jpg",
+        "potion.jpg",
+        "power_rune.jpg",
+        "shield.jpg",
+        "sword.jpg",
+        "venom_fang.jpg"
+      ],
+      "js_files": [
+        {
+          "name": "index-B83VpEDX.js",
+          "size": 196983
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-BwXZiLrE.css",
+          "size": 42562
+        }
+      ],
+      "total_js_bytes": 196983,
+      "total_css_bytes": 42562,
+      "files": [
+        "index.html",
+        "assets/index-B83VpEDX.js",
+        "assets/index-BwXZiLrE.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg",
+        "assets/items/aegis.jpg",
+        "assets/items/axe.jpg",
+        "assets/items/blood_elixir.jpg",
+        "assets/items/bow.jpg",
+        "assets/items/dagger.jpg",
+        "assets/items/flame_blade.jpg",
+        "assets/items/poison_staff.jpg",
+        "assets/items/potion.jpg",
+        "assets/items/power_rune.jpg",
+        "assets/items/shield.jpg",
+        "assets/items/sword.jpg",
+        "assets/items/venom_fang.jpg"
+      ],
+      "file_count": 20,
+      "error": "",
+      "modified": "2026-12-19T20:43:39+03:00",
+      "has_bg": true,
+      "has_items": true,
+      "asset_summary": "20 файлов, фоны: 5, предметы: 12, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp-v10.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp-v10.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp-v10.zip",
+      "size_bytes": 791287,
+      "modified_at": "2026-12-19T20:32:47+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-BJwIXIbu.js",
+          "size": 181386
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-BNalTQqZ.css",
+          "size": 38762
+        }
+      ],
+      "total_js_bytes": 181386,
+      "total_css_bytes": 38762,
+      "files": [
+        "index.html",
+        "assets/index-BJwIXIbu.js",
+        "assets/index-BNalTQqZ.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-19T20:32:47+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp-v9.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp-v9.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp-v9.zip",
+      "size_bytes": 654386,
+      "modified_at": "2026-12-18T13:28:02+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-BFchYVEK.js",
+          "size": 181267
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-BNalTQqZ.css",
+          "size": 38762
+        }
+      ],
+      "total_js_bytes": 181267,
+      "total_css_bytes": 38762,
+      "files": [
+        "index.html",
+        "assets/index-BFchYVEK.js",
+        "assets/index-BNalTQqZ.css",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg"
+      ],
+      "file_count": 7,
+      "error": "",
+      "modified": "2026-12-18T13:28:02+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "7 файлов, фоны: 4, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:backpack-merge-gp.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "backpack-merge-gp.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\backpack-merge-gp.zip",
+      "size_bytes": 45572,
+      "modified_at": "2026-12-17T16:28:09+03:00",
+      "has_index_html": true,
+      "bg_assets": [],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-Ba8n-rxc.js",
+          "size": 121389
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-DWrDt-AO.css",
+          "size": 27455
+        }
+      ],
+      "total_js_bytes": 121389,
+      "total_css_bytes": 27455,
+      "files": [
+        "index.html",
+        "assets/index-Ba8n-rxc.js",
+        "assets/index-DWrDt-AO.css"
+      ],
+      "file_count": 3,
+      "error": "",
+      "modified": "2026-12-17T16:28:09+03:00",
+      "has_bg": false,
+      "has_items": false,
+      "asset_summary": "3 файлов, JS: 1, CSS: 1"
+    },
+    {
+      "id": "desktop_bpm_v:dist.zip",
+      "source": "desktop_bpm_v",
+      "source_label": "Desktop/bpm_v",
+      "name": "dist.zip",
+      "path": "C:\\Users\\dcp\\Desktop\\bpm_v\\dist.zip",
+      "size_bytes": 43201,
+      "modified_at": "2026-12-15T17:43:23+03:00",
+      "has_index_html": true,
+      "bg_assets": [],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-D51PlOUv.js",
+          "size": 117207
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-Cm-_lq6K.css",
+          "size": 24577
+        }
+      ],
+      "total_js_bytes": 117207,
+      "total_css_bytes": 24577,
+      "files": [
+        "index.html",
+        "assets/index-Cm-_lq6K.css",
+        "assets/index-D51PlOUv.js"
+      ],
+      "file_count": 3,
+      "error": "",
+      "modified": "2026-12-15T17:43:23+03:00",
+      "has_bg": false,
+      "has_items": false,
+      "asset_summary": "3 файлов, JS: 1, CSS: 1"
+    }
+  ],
+  "analyses": [
+    {
+      "id": "an-73e051bd",
+      "created_at": "2026-12-20T22:58:38+03:00",
+      "mode": "moderation_audit",
+      "platform_id": "all",
+      "model": "gemini-helium-low",
+      "custom_prompt": "Что осталось? Ответила ли модерация?",
+      "duration_seconds": 17.53,
+      "json_parsed": true,
+      "summary": "По данным трекера ни одна площадка пока не ответила: от модерации GamePush (official@gamepush.com) и VK Games новых ответов нет (после follow-up в GamePush прошло около 22 часов). На GamePush загружена сборка v5 (v14), но в репозитории уже есть более свежая v15 (коммит 1e8014a), а теги IAP не настроены. VK Games находится на проверке (4/7 пунктов закрыто), а страница itch.io почти не заполнена (1/7). Шансы пройти модерацию после закрытия оставшихся пробелов средние.",
+      "score": 58,
+      "risks": [
+        "GamePush: IAP-теги (starter_pack, no_ads, shards_small, shards_large) не настроены — если в билде есть покупки, модерация может повторно отклонить игру.",
+        "GamePush: в статусе трекера указано moderation_status=not_submitted, хотя апелляция отправлена; модератор может смотреть старую v4 вместо draft v5.",
+        "Сборки v12–v15 содержат items=0 (тогда как в v11 было items=12) — стоит убедиться, что ассеты предметов не потеряны при сборке, а корректно встроены или заменены.",
+        "VK Games: не проверена работа VK Bridge / GamePush SDK внутри VK iframe — частая причина отклонения на модерации.",
+        "itch.io: страница без обложки, скриншотов, описания, тегов и проверки viewport/адаптивности выглядит как пустой черновик."
+      ],
+      "recommendations": [
+        "В ближайшие 24 часа проверить почту (thread 1a28fdc6df8631b9) и панель GamePush (35502) — если ответа нет, подождать до 48 часов (рабочий день) перед повторным пингом.",
+        "Перед загрузкой или при ответе модерации GamePush настроить и проверить 4 IAP-тега (starter_pack, no_ads, shards_small, shards_large) и убедиться, что в v15 (dist.zip, 787.6 KB) все спрайты предметов на месте.",
+        "Если в VK Games ещё можно открыть тестовую версию, проверить запуск в VK iframe (VK Bridge / GamePush SDK, реклама, сохранения) и внести App ID и URL в трекер.",
+        "Дооформить страницу itch.io (около 30–60 минут): добавить обложку, скриншоты, описание RU/EN из store-assets/STORE_COPY.md, теги (merge, strategy, rpg, html5), модель Free/Donation, проверить размер HTML5 embed и записать URL в трекер.",
+        "Привести в порядок dirty=6 в основном репозитории, чтобы избежать путаницы между версиями сборок (v14 vs v15)."
+      ],
+      "checklist_gaps": [
+        "GamePush: настроить IAP-теги (starter_pack, no_ads, shards_small, shards_large).",
+        "GamePush: получить ответ от модерации (official@gamepush.com).",
+        "VK Games: добавить App ID и ссылку приложения в трекер.",
+        "VK Games: проверить VK Bridge / GamePush SDK внутри VK iframe.",
+        "VK Games: получить ответ от модерации VK Games.",
+        "itch.io: проверить viewport / размер фрейма и мобильную адаптивность.",
+        "itch.io: загрузить обложку и скриншоты.",
+        "itch.io: настроить теги и жанр (merge, strategy, rpg, html5).",
+        "itch.io: заполнить описание RU/EN.",
+        "itch.io: выбрать цену / модель распространения (Free / Donation).",
+        "itch.io: добавить URL страницы в трекер."
+      ],
+      "draft_reply": "",
+      "raw_text": "",
+      "raw": "",
+      "error": ""
+    }
+  ],
+  "git_info": {
+    "checked_at": "2026-12-20T23:10:25+03:00",
+    "repo": "C:\\Users\\dcp\\backpack-merge",
+    "branch": "main",
+    "last_commit": "2085881 ci: add GitHub Pages deployment workflow (2026-12-20 01:22:04 +0300)",
+    "dirty_count": 6,
+    "changed_files": [
+      "M README.md",
+      "?? CONTEXT.md",
+      "?? store-assets/favicon-32x32.png",
+      "?? store-assets/icon-576x576.png",
+      "?? store-assets/vk/",
+      "?? tracker/"
+    ],
+    "gp_repo": "C:\\Users\\dcp\\backpack-merge-gp",
+    "gp_last_commit": "1e8014a feat: audited, fixed, and polished backpack-merge-gp v15 for GamePush (2026-12-20 00:29:46 +0300)"
+  }
+}

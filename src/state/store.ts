@@ -4,7 +4,6 @@ import {
   LOOP_BONUS_HP,
   LOOP_BONUS_POWER_PCT,
   META_UPGRADES,
-  META_UPGRADE_ORDER,
   SHOP_SLOTS_COUNT,
   START_LIVES,
   getCrystalsReward,
@@ -14,13 +13,24 @@ import {
   getUpgradeCost,
 } from '../config/balance';
 import { WAVES_PER_BIOME, WAVES_PER_LOOP, getLoopNumber } from '../config/biomes';
+import { HERO_CLASSES, getHeroClass } from '../config/heroes';
+import { IAP_PRODUCTS, isKnownIapProductId } from '../config/iap';
 import { ITEMS } from '../config/items';
 import { MODIFIERS, aggregateModifiers, rollModifierChoices } from '../config/modifiers';
 import {
+  canCraft,
   canMerge,
+  canPlaceAt,
+  clampAnchor,
+  craftItems,
   createItemUid,
+  findBestPlacementNear,
   getItemAt,
+  getItemFootprint,
+  getItemSize,
+  getOverlappingItems,
   isInsideGrid,
+  isRectInsideGrid,
   mergeItems,
 } from '../systems/grid';
 import {
@@ -34,6 +44,8 @@ import {
 import type {
   BattleOutcome,
   GridTier,
+  HeroClassId,
+  IapProductId,
   ItemId,
   ItemLevel,
   MetaState,
@@ -79,190 +91,6 @@ export interface LoopBannerInfo {
   totalBonusHp: number;
 }
 
-function isPlainObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === 'object' && val !== null && !Array.isArray(val);
-}
-
-function sanitizeNonNegInt(val: unknown, fallback = 0): number {
-  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
-  return Math.max(0, Math.floor(val));
-}
-
-function sanitizePlacedItem(
-  raw: unknown,
-  allowGridCoords: boolean,
-  tier: GridTier,
-): PlacedItem | null {
-  if (!isPlainObject(raw)) return null;
-  if (typeof raw.uid !== 'string' || raw.uid.length === 0) return null;
-  if (typeof raw.defId !== 'string' || !Object.prototype.hasOwnProperty.call(ITEMS, raw.defId)) {
-    return null;
-  }
-  const defId = raw.defId as ItemId;
-  if (
-    typeof raw.level !== 'number' ||
-    !Number.isInteger(raw.level) ||
-    raw.level < 1 ||
-    raw.level > 5
-  ) {
-    return null;
-  }
-  const investedGold =
-    typeof raw.investedGold === 'number' && Number.isFinite(raw.investedGold) && raw.investedGold >= 0
-      ? Math.floor(raw.investedGold)
-      : ITEMS[defId].shopCost;
-
-  let col = -1;
-  let row = -1;
-  if (allowGridCoords) {
-    if (
-      typeof raw.col !== 'number' ||
-      typeof raw.row !== 'number' ||
-      !Number.isInteger(raw.col) ||
-      !Number.isInteger(raw.row) ||
-      !isInsideGrid(raw.col, raw.row, tier)
-    ) {
-      return null;
-    }
-    col = raw.col;
-    row = raw.row;
-  }
-
-  return {
-    uid: raw.uid,
-    defId,
-    level: raw.level as ItemLevel,
-    col,
-    row,
-    investedGold,
-  };
-}
-
-function sanitizeRunState(raw: unknown, pendingRevive: boolean): RunState | null {
-  if (!isPlainObject(raw)) return null;
-
-  if (
-    typeof raw.gridTier !== 'number' ||
-    !Number.isInteger(raw.gridTier) ||
-    raw.gridTier < 0 ||
-    raw.gridTier > 3
-  ) {
-    return null;
-  }
-  const gridTier = raw.gridTier as GridTier;
-
-  if (typeof raw.wave !== 'number' || !Number.isFinite(raw.wave) || raw.wave < 1) {
-    return null;
-  }
-  const wave = Math.floor(raw.wave);
-
-  if (typeof raw.lives !== 'number' || !Number.isFinite(raw.lives)) {
-    return null;
-  }
-  const lives = Math.floor(raw.lives);
-  const reviveUsed = Boolean(raw.reviveUsed);
-  if (lives <= 0 && (!pendingRevive || reviveUsed)) {
-    return null;
-  }
-
-  if (typeof raw.gold !== 'number' || !Number.isFinite(raw.gold) || raw.gold < 0) {
-    return null;
-  }
-  const gold = Math.floor(raw.gold);
-
-  if (!Array.isArray(raw.items) || !Array.isArray(raw.bench) || !Array.isArray(raw.shopSlots)) {
-    return null;
-  }
-  if (raw.bench.length > BENCH_MAX_SLOTS || raw.shopSlots.length !== SHOP_SLOTS_COUNT) {
-    return null;
-  }
-
-  const seenUids = new Set<string>();
-  const seenCoords = new Set<string>();
-
-  const items: PlacedItem[] = [];
-  for (const entry of raw.items) {
-    const item = sanitizePlacedItem(entry, true, gridTier);
-    if (!item || seenUids.has(item.uid)) return null;
-    const coordKey = `${item.col},${item.row}`;
-    if (seenCoords.has(coordKey)) return null;
-    seenUids.add(item.uid);
-    seenCoords.add(coordKey);
-    items.push(item);
-  }
-
-  const bench: PlacedItem[] = [];
-  for (const entry of raw.bench) {
-    const item = sanitizePlacedItem(entry, false, gridTier);
-    if (!item || seenUids.has(item.uid)) return null;
-    seenUids.add(item.uid);
-    bench.push(item);
-  }
-
-  const shopSlots: (PlacedItem | null)[] = [];
-  for (const entry of raw.shopSlots) {
-    if (entry === null) {
-      shopSlots.push(null);
-      continue;
-    }
-    const item = sanitizePlacedItem(entry, false, gridTier);
-    if (!item || seenUids.has(item.uid)) return null;
-    seenUids.add(item.uid);
-    shopSlots.push(item);
-  }
-
-  const modifiers: Partial<Record<ModifierId, number>> = {};
-  if (isPlainObject(raw.modifiers)) {
-    for (const key of Object.keys(raw.modifiers)) {
-      if (!Object.prototype.hasOwnProperty.call(MODIFIERS, key)) continue;
-      const id = key as ModifierId;
-      const count = Math.min(MODIFIERS[id].maxStacks, sanitizeNonNegInt(raw.modifiers[key], 0));
-      if (count > 0) modifiers[id] = count;
-    }
-  }
-
-  let pendingModifiers: ModifierId[] | null = null;
-  if (Array.isArray(raw.pendingModifiers)) {
-    const validPending: ModifierId[] = [];
-    for (const entry of raw.pendingModifiers) {
-      if (
-        typeof entry === 'string' &&
-        Object.prototype.hasOwnProperty.call(MODIFIERS, entry) &&
-        !validPending.includes(entry as ModifierId)
-      ) {
-        validPending.push(entry as ModifierId);
-      }
-    }
-    if (validPending.length > 0) {
-      pendingModifiers = validPending.slice(0, 3);
-    }
-  }
-
-  const run: RunState = {
-    wave,
-    lives,
-    gold,
-    gridTier,
-    rerollCount: sanitizeNonNegInt(raw.rerollCount, 0),
-    items,
-    bench,
-    shopSlots,
-    speedMult: raw.speedMult === 2 ? 2 : 1,
-    reviveUsed,
-    modifiers,
-    pendingModifiers,
-  };
-
-  if (typeof raw.adRerollUsedWave === 'number' && Number.isFinite(raw.adRerollUsedWave) && raw.adRerollUsedWave >= 1) {
-    run.adRerollUsedWave = Math.floor(raw.adRerollUsedWave);
-  }
-  if (typeof raw.adGoldLastWave === 'number' && Number.isFinite(raw.adGoldLastWave) && raw.adGoldLastWave >= 1) {
-    run.adGoldLastWave = Math.floor(raw.adGoldLastWave);
-  }
-
-  return run;
-}
-
 export class GameStore {
   public save: SaveData = createDefaultSave();
   public screen: ScreenState = 'MENU';
@@ -279,36 +107,198 @@ export class GameStore {
     this.persistCb = cb;
   }
 
-  public hydrate(loaded: SaveData | null): void {
-    if (isPlainObject(loaded) && loaded.version === 1 && isPlainObject(loaded.meta)) {
-      const meta = createDefaultMeta();
-      meta.crystals = sanitizeNonNegInt(loaded.meta.crystals, 0);
-      meta.bestWave = sanitizeNonNegInt(loaded.meta.bestWave, 0);
-      if (isPlainObject(loaded.meta.upgrades)) {
-        for (const id of META_UPGRADE_ORDER) {
-          const lvl = sanitizeNonNegInt(loaded.meta.upgrades[id], 0);
-          meta.upgrades[id] = Math.min(META_UPGRADES[id].maxLevel, lvl);
+  private sanitizeItem(raw: unknown): PlacedItem | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const obj = raw as Record<string, unknown>;
+    const defId = typeof obj.defId === 'string' ? obj.defId : '';
+    if (!Object.prototype.hasOwnProperty.call(ITEMS, defId)) return null;
+    const lvlNum = Math.floor(Number(obj.level));
+    const level = (lvlNum >= 1 && lvlNum <= 5 ? lvlNum : 1) as ItemLevel;
+    const uid = typeof obj.uid === 'string' && obj.uid.trim() ? obj.uid : createItemUid();
+    const col = Number.isFinite(Number(obj.col)) ? Math.floor(Number(obj.col)) : -1;
+    const row = Number.isFinite(Number(obj.row)) ? Math.floor(Number(obj.row)) : -1;
+    const investedGold = Math.max(0, Math.floor(Number(obj.investedGold) || ITEMS[defId as keyof typeof ITEMS].shopCost));
+    return { uid, defId: defId as PlacedItem['defId'], level, col, row, investedGold };
+  }
+
+  private sanitizeGrantedPurchaseIds(raw: unknown): string[] {
+    if (!Array.isArray(raw)) return [];
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const entry of raw) {
+      if (typeof entry !== 'string' || !entry.trim() || seen.has(entry)) continue;
+      seen.add(entry);
+      out.push(entry);
+    }
+    return out.slice(-100);
+  }
+
+  private uniqueUid(uid: string, seenUids: Set<string>): string {
+    let candidate = uid;
+    while (!candidate || seenUids.has(candidate)) {
+      candidate = createItemUid();
+    }
+    seenUids.add(candidate);
+    return candidate;
+  }
+
+  private sanitizeRun(raw: unknown, meta: MetaState, pendingRevive = false): RunState | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const obj = raw as Record<string, unknown>;
+    const rawWave = Number(obj.wave);
+    const wave = Number.isFinite(rawWave) ? Math.max(1, Math.floor(rawWave)) : 1;
+    const rawLives = Number(obj.lives);
+    const lives = Number.isFinite(rawLives) ? Math.floor(rawLives) : START_LIVES;
+    const reviveUsed = Boolean(obj.reviveUsed);
+    if (lives <= 0 && (!pendingRevive || reviveUsed)) {
+      return null;
+    }
+    const rawGold = Number(obj.gold);
+    const gold = Number.isFinite(rawGold) ? Math.max(0, Math.floor(rawGold)) : 0;
+    const tierNum = Math.floor(Number(obj.gridTier) || 0);
+    const gridTier = (tierNum >= 0 && tierNum <= 3 ? tierNum : 0) as GridTier;
+    const rawRerolls = Number(obj.rerollCount);
+    const rerollCount = Number.isFinite(rawRerolls) ? Math.max(0, Math.floor(rawRerolls)) : 0;
+
+    const seenUids = new Set<string>();
+    const occupied = new Set<string>();
+    const items: PlacedItem[] = [];
+    if (Array.isArray(obj.items)) {
+      for (const entry of obj.items) {
+        const it = this.sanitizeItem(entry);
+        if (!it) continue;
+        const sz = getItemSize(it.defId);
+        if (!isRectInsideGrid(it.col, it.row, sz.width, sz.height, gridTier)) continue;
+        const cells = getItemFootprint(it);
+        if (cells.some((c) => occupied.has(`${c.col},${c.row}`))) continue;
+        for (const c of cells) occupied.add(`${c.col},${c.row}`);
+        it.uid = this.uniqueUid(it.uid, seenUids);
+        items.push(it);
+      }
+    }
+
+    const bench: PlacedItem[] = [];
+    if (Array.isArray(obj.bench)) {
+      for (const entry of obj.bench) {
+        if (bench.length >= BENCH_MAX_SLOTS) break;
+        const it = this.sanitizeItem(entry);
+        if (it) {
+          it.uid = this.uniqueUid(it.uid, seenUids);
+          bench.push({ ...it, col: -1, row: -1 });
         }
       }
-      meta.tutorialDone = Boolean(loaded.meta.tutorialDone);
+    }
 
-      // Preserve unknown v14 meta fields (e.g. selectedHero, noAds, starterPackBought)
-      // so writing back to GamePush cloud 'save' does not wipe them.
-      const knownMetaKeys = new Set(['crystals', 'bestWave', 'upgrades', 'tutorialDone']);
-      const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
-      const metaRecord = meta as unknown as Record<string, unknown>;
-      const rawMetaRecord = loaded.meta as unknown as Record<string, unknown>;
-      for (const key of Object.keys(rawMetaRecord)) {
-        if (knownMetaKeys.has(key) || unsafeKeys.has(key)) continue;
-        metaRecord[key] = rawMetaRecord[key];
+    let shopSlots: (PlacedItem | null)[] = [];
+    if (Array.isArray(obj.shopSlots)) {
+      for (let i = 0; i < SHOP_SLOTS_COUNT; i++) {
+        const entry = obj.shopSlots[i];
+        if (entry === null || entry === undefined) {
+          shopSlots.push(null);
+        } else {
+          const it = this.sanitizeItem(entry);
+          if (it) {
+            it.uid = this.uniqueUid(it.uid, seenUids);
+            shopSlots.push({ ...it, col: -1, row: -1 });
+          } else {
+            shopSlots.push(null);
+          }
+        }
       }
+    }
+    if (shopSlots.length !== SHOP_SLOTS_COUNT) {
+      shopSlots = rollShopSlots(meta, wave);
+    }
 
+    const lockedShopSlots = Array.isArray(obj.lockedShopSlots)
+      ? Array.from({ length: SHOP_SLOTS_COUNT }, (_, i) => Boolean((obj.lockedShopSlots as unknown[])[i] && shopSlots[i]))
+      : undefined;
+
+    const modifiers: Partial<Record<ModifierId, number>> = {};
+    if (obj.modifiers && typeof obj.modifiers === 'object') {
+      for (const [k, v] of Object.entries(obj.modifiers as Record<string, unknown>)) {
+        if (Object.prototype.hasOwnProperty.call(MODIFIERS, k)) {
+          const id = k as ModifierId;
+          const rawCount = Number(v);
+          const count = Number.isFinite(rawCount)
+            ? Math.max(0, Math.min(MODIFIERS[id].maxStacks, Math.floor(rawCount)))
+            : 0;
+          if (count > 0) modifiers[id] = count;
+        }
+      }
+    }
+
+    let pendingModifiers: ModifierId[] | null = null;
+    if (Array.isArray(obj.pendingModifiers)) {
+      const valid = obj.pendingModifiers.filter(
+        (m): m is ModifierId => typeof m === 'string' && Object.prototype.hasOwnProperty.call(MODIFIERS, m),
+      );
+      if (valid.length > 0) pendingModifiers = valid;
+    }
+
+    const rawHero = typeof obj.heroClass === 'string' && Object.prototype.hasOwnProperty.call(HERO_CLASSES, obj.heroClass)
+      ? (obj.heroClass as HeroClassId)
+      : 'knight';
+
+    const adRerollUsedWave =
+      typeof obj.adRerollUsedWave === 'number' && Number.isFinite(obj.adRerollUsedWave) && obj.adRerollUsedWave >= 1
+        ? Math.floor(obj.adRerollUsedWave)
+        : undefined;
+    const adGoldLastWave =
+      typeof obj.adGoldLastWave === 'number' && Number.isFinite(obj.adGoldLastWave) && obj.adGoldLastWave >= 1
+        ? Math.floor(obj.adGoldLastWave)
+        : undefined;
+
+    return {
+      wave,
+      lives,
+      gold,
+      heroClass: rawHero,
+      gridTier,
+      rerollCount,
+      items,
+      bench,
+      shopSlots,
+      lockedShopSlots,
+      speedMult: obj.speedMult === 2 ? 2 : 1,
+      adRerollUsedWave,
+      adGoldLastWave,
+      reviveUsed,
+      modifiers,
+      pendingModifiers,
+    };
+  }
+
+  public hydrate(loaded: SaveData | null): void {
+    if (loaded && loaded.version === 1 && loaded.meta) {
+      const upgrades = { ...createDefaultMeta().upgrades };
+      for (const key of Object.keys(upgrades) as UpgradeId[]) {
+        const rawVal = Number(loaded.meta.upgrades?.[key]);
+        const val = Number.isFinite(rawVal) ? Math.floor(rawVal) : 0;
+        upgrades[key] = Math.max(0, Math.min(META_UPGRADES[key].maxLevel, val));
+      }
+      const selectedHero =
+        typeof loaded.meta.selectedHero === 'string' &&
+        Object.prototype.hasOwnProperty.call(HERO_CLASSES, loaded.meta.selectedHero)
+          ? (loaded.meta.selectedHero as HeroClassId)
+          : 'knight';
+      const rawCrystals = Number(loaded.meta.crystals);
+      const rawBest = Number(loaded.meta.bestWave);
+      const meta: MetaState = {
+        crystals: Number.isFinite(rawCrystals) ? Math.max(0, Math.floor(rawCrystals)) : 0,
+        bestWave: Number.isFinite(rawBest) ? Math.max(0, Math.floor(rawBest)) : 0,
+        upgrades,
+        selectedHero,
+        tutorialDone: Boolean(loaded.meta.tutorialDone),
+        noAds: Boolean(loaded.meta.noAds),
+        starterPackBought: Boolean(loaded.meta.starterPackBought),
+        grantedPurchaseIds: this.sanitizeGrantedPurchaseIds(loaded.meta.grantedPurchaseIds),
+      };
       const rawPendingRevive = Boolean(loaded.pendingRevive);
-      const activeRun = sanitizeRunState(loaded.activeRun, rawPendingRevive);
+      const activeRun = this.sanitizeRun(loaded.activeRun, meta, rawPendingRevive);
       const restoreRevive = Boolean(
         activeRun && rawPendingRevive && activeRun.lives <= 0 && !activeRun.reviveUsed,
       );
-
       this.save = {
         version: 1,
         meta,
@@ -326,6 +316,121 @@ export class GameStore {
       }
     }
     this.notify();
+  }
+
+  /** Merges a cloud save using updatedAt freshness to prevent duplicating spent crystals. */
+  public mergeCloudSave(cloud: SaveData | null): boolean {
+    if (!cloud || cloud.version !== 1 || !cloud.meta) return false;
+    const local = this.save;
+    const localTs =
+      typeof local.updatedAt === 'number' && Number.isFinite(local.updatedAt) && local.updatedAt > 0
+        ? local.updatedAt
+        : 0;
+    const cloudTs =
+      typeof cloud.updatedAt === 'number' && Number.isFinite(cloud.updatedAt) && cloud.updatedAt > 0
+        ? cloud.updatedAt
+        : 0;
+
+    const localHasProgress =
+      local.meta.bestWave > 0 ||
+      local.meta.crystals > 0 ||
+      Object.values(local.meta.upgrades).some((v) => v > 0) ||
+      Boolean(local.activeRun);
+
+    const preferCloudSnapshot =
+      (cloudTs > 0 && localTs > 0 && cloudTs > localTs) ||
+      (cloudTs > 0 && localTs === 0) ||
+      (cloudTs === 0 && localTs === 0 && !localHasProgress);
+
+    let changed = false;
+
+    const upgrades = { ...local.meta.upgrades };
+    let crystals = local.meta.crystals;
+    if (preferCloudSnapshot) {
+      const cCrystalsRaw = Number(cloud.meta.crystals);
+      const cCrystals = Number.isFinite(cCrystalsRaw) ? Math.max(0, Math.floor(cCrystalsRaw)) : 0;
+      if (cCrystals !== crystals) {
+        crystals = cCrystals;
+        changed = true;
+      }
+      for (const key of Object.keys(upgrades) as UpgradeId[]) {
+        const rawVal = Number(cloud.meta.upgrades?.[key]);
+        const cVal = Number.isFinite(rawVal)
+          ? Math.max(0, Math.min(META_UPGRADES[key].maxLevel, Math.floor(rawVal)))
+          : 0;
+        if (cVal !== upgrades[key]) {
+          upgrades[key] = cVal;
+          changed = true;
+        }
+      }
+    }
+
+    const rawCBest = Number(cloud.meta.bestWave);
+    const cBest = Number.isFinite(rawCBest) ? Math.max(0, Math.floor(rawCBest)) : 0;
+    const bestWave = Math.max(local.meta.bestWave, cBest);
+    if (bestWave !== local.meta.bestWave) changed = true;
+
+    const tutorialDone = Boolean(local.meta.tutorialDone || cloud.meta.tutorialDone);
+    const noAds = Boolean(local.meta.noAds || cloud.meta.noAds);
+    const starterPackBought = Boolean(local.meta.starterPackBought || cloud.meta.starterPackBought);
+    if (
+      tutorialDone !== Boolean(local.meta.tutorialDone) ||
+      noAds !== Boolean(local.meta.noAds) ||
+      starterPackBought !== Boolean(local.meta.starterPackBought)
+    ) {
+      changed = true;
+    }
+
+    const cloudHero =
+      typeof cloud.meta.selectedHero === 'string' &&
+      Object.prototype.hasOwnProperty.call(HERO_CLASSES, cloud.meta.selectedHero)
+        ? (cloud.meta.selectedHero as HeroClassId)
+        : undefined;
+    const selectedHero = local.meta.selectedHero ?? cloudHero;
+    if (selectedHero !== local.meta.selectedHero) changed = true;
+
+    const localIds = this.sanitizeGrantedPurchaseIds(local.meta.grantedPurchaseIds);
+    const cloudIds = this.sanitizeGrantedPurchaseIds(cloud.meta.grantedPurchaseIds);
+    const grantedPurchaseIds = this.sanitizeGrantedPurchaseIds([...localIds, ...cloudIds]);
+    if (grantedPurchaseIds.length !== localIds.length) changed = true;
+
+    const mergedMeta: MetaState = {
+      crystals,
+      bestWave,
+      upgrades,
+      selectedHero,
+      tutorialDone,
+      noAds,
+      starterPackBought,
+      grantedPurchaseIds,
+    };
+
+    const cloudPendingRevive = Boolean(cloud.pendingRevive);
+    const cloudRun = this.sanitizeRun(cloud.activeRun, mergedMeta, cloudPendingRevive);
+    let activeRun = local.activeRun;
+    let nextPendingRevive = this.pendingRevive;
+    if (cloudRun && (!local.activeRun || preferCloudSnapshot)) {
+      activeRun = cloudRun;
+      nextPendingRevive = Boolean(cloudPendingRevive && cloudRun.lives <= 0 && !cloudRun.reviveUsed);
+      changed = true;
+    }
+
+    if (changed) {
+      this.save = {
+        version: 1,
+        meta: mergedMeta,
+        activeRun,
+        updatedAt: Math.max(localTs, cloudTs, Date.now()),
+      };
+      this.pendingRevive = nextPendingRevive;
+      if (this.pendingRevive && activeRun) {
+        this.save.pendingRevive = true;
+        this.screen = 'BATTLE';
+      }
+      this.persist();
+      this.notify();
+    }
+    return changed;
   }
 
   public subscribe(fn: Listener): () => void {
@@ -354,23 +459,33 @@ export class GameStore {
     this.notify();
   }
 
-  public startNewRun(): void {
-    const startSword: PlacedItem = {
+  public selectHeroClass(id: HeroClassId): void {
+    if (!Object.prototype.hasOwnProperty.call(HERO_CLASSES, id)) return;
+    this.save.meta.selectedHero = id;
+    this.persist();
+    this.notify();
+  }
+
+  public startNewRun(heroOverride?: HeroClassId): void {
+    const hero = getHeroClass(heroOverride ?? this.save.meta.selectedHero);
+    this.save.meta.selectedHero = hero.id;
+    const startItems: PlacedItem[] = hero.startItems.map((si) => ({
       uid: createItemUid(),
-      defId: 'sword',
+      defId: si.defId,
       level: 1,
-      col: 1,
-      row: 1,
-      investedGold: ITEMS.sword.shopCost,
-    };
+      col: si.col,
+      row: si.row,
+      investedGold: ITEMS[si.defId].shopCost,
+    }));
 
     const run: RunState = {
       wave: 1,
       lives: START_LIVES,
-      gold: getStartGold(this.save.meta),
+      gold: getStartGold(this.save.meta, hero.id),
+      heroClass: hero.id,
       gridTier: 0,
       rerollCount: 0,
-      items: [startSword],
+      items: startItems,
       bench: [],
       shopSlots: rollShopSlots(this.save.meta, 1),
       speedMult: 1,
@@ -382,7 +497,7 @@ export class GameStore {
     this.lastResult = null;
     this.pendingRevive = false;
     this.loopBanner = null;
-    this.selectedItemUid = startSword.uid;
+    this.selectedItemUid = startItems[0]?.uid ?? null;
     this.tutorialStep = this.save.meta.tutorialDone ? null : 0;
     this.screen = 'PREP';
     this.persist();
@@ -493,7 +608,7 @@ export class GameStore {
 
       run.wave += 1;
       run.rerollCount = 0;
-      run.shopSlots = rollShopSlots(this.save.meta, run.wave);
+      run.shopSlots = rollShopSlots(this.save.meta, run.wave, run.shopSlots, run.lockedShopSlots);
       this.screen = 'PREP';
 
       if (finishedLoop) {
@@ -538,7 +653,7 @@ export class GameStore {
 
     // Остались жизни — возвращаем в PREP на ту же волну с новым магазином
     run.rerollCount = 0;
-    run.shopSlots = rollShopSlots(this.save.meta, run.wave);
+    run.shopSlots = rollShopSlots(this.save.meta, run.wave, run.shopSlots, run.lockedShopSlots);
     this.screen = 'PREP';
     this.persist();
     this.notify();
@@ -575,7 +690,7 @@ export class GameStore {
     run.reviveUsed = true;
     run.lives = 1;
     run.rerollCount = 0;
-    run.shopSlots = rollShopSlots(this.save.meta, run.wave);
+    run.shopSlots = rollShopSlots(this.save.meta, run.wave, run.shopSlots, run.lockedShopSlots);
     this.pendingRevive = false;
     this.screen = 'PREP';
     this.persist();
@@ -604,7 +719,7 @@ export class GameStore {
     const run = this.save.activeRun;
     if (!run || !this.canUseAdReroll()) return false;
     run.adRerollUsedWave = run.wave;
-    run.shopSlots = rollShopSlots(this.save.meta, run.wave);
+    run.shopSlots = rollShopSlots(this.save.meta, run.wave, run.shopSlots, run.lockedShopSlots);
     this.persist();
     this.notify();
     return true;
@@ -661,6 +776,18 @@ export class GameStore {
     return res;
   }
 
+  public toggleShopLock(slotIndex: number): boolean {
+    const run = this.save.activeRun;
+    if (!run || !run.shopSlots[slotIndex]) return false;
+    if (!Array.isArray(run.lockedShopSlots)) {
+      run.lockedShopSlots = run.shopSlots.map(() => false);
+    }
+    run.lockedShopSlots[slotIndex] = !run.lockedShopSlots[slotIndex];
+    this.persist();
+    this.notify();
+    return Boolean(run.lockedShopSlots[slotIndex]);
+  }
+
   public sellItem(uid: string): ShopActionResult {
     const run = this.save.activeRun;
     if (!run) return { ok: false };
@@ -708,22 +835,105 @@ export class GameStore {
     uid: string,
     col: number,
     row: number,
-  ): { merged?: boolean; changed?: boolean } {
+  ): { merged?: boolean; crafted?: ItemId; changed?: boolean } {
     const run = this.save.activeRun;
     if (!run || !isInsideGrid(col, row, run.gridTier)) return { changed: false };
 
     const src = this.detachItem(uid);
     if (!src) return { changed: false };
 
-    const target = getItemAt(run.items, col, row);
-    if (target && target.uid === uid) return { changed: false };
+    const srcSize = getItemSize(src.item.defId);
+    const directTarget = getItemAt(run.items, col, row);
 
-    if (target) {
-      if (canMerge(src.item, target)) {
-        // Удаляем источник
+    // 1) Прямой мердж или крафт по предмету под курсором
+    if (directTarget && directTarget.uid !== uid) {
+      if (canMerge(src.item, directTarget)) {
         if (src.from === 'grid') run.items.splice(src.index, 1);
         else run.bench.splice(src.index, 1);
-        // Заменяем цель новым предметом Lv+1
+        const tIdx = run.items.findIndex((i) => i.uid === directTarget.uid);
+        const merged = mergeItems(src.item, directTarget);
+        run.items[tIdx] = merged;
+        this.selectedItemUid = merged.uid;
+        this.persist();
+        this.notify();
+        return { merged: true, changed: true };
+      }
+
+      const craftResult = canCraft(src.item, directTarget);
+      if (craftResult) {
+        const resSize = getItemSize(craftResult);
+        const ignore = new Set([src.item.uid, directTarget.uid]);
+        const spot = findBestPlacementNear(
+          run.items,
+          directTarget.col,
+          directTarget.row,
+          resSize.width,
+          resSize.height,
+          run.gridTier,
+          ignore,
+        );
+        if (spot) {
+          if (src.from === 'grid') run.items.splice(src.index, 1);
+          else run.bench.splice(src.index, 1);
+          const tIdx = run.items.findIndex((i) => i.uid === directTarget.uid);
+          const crafted = craftItems(src.item, directTarget, craftResult, spot.col, spot.row);
+          run.items[tIdx] = crafted;
+          this.selectedItemUid = crafted.uid;
+          this.persist();
+          this.notify();
+          return { crafted: craftResult, changed: true };
+        }
+        if (run.bench.length < BENCH_MAX_SLOTS || src.from === 'bench') {
+          if (src.from === 'grid') run.items.splice(src.index, 1);
+          else run.bench.splice(src.index, 1);
+          const tIdx = run.items.findIndex((i) => i.uid === directTarget.uid);
+          run.items.splice(tIdx, 1);
+          const crafted = craftItems(src.item, directTarget, craftResult, -1, -1);
+          run.bench.push(crafted);
+          this.selectedItemUid = crafted.uid;
+          this.persist();
+          this.notify();
+          return { crafted: craftResult, changed: true };
+        }
+        return { changed: false };
+      }
+    }
+
+    // 2) Обычное размещение с клампом в границы сетки
+    const anchor = clampAnchor(col, row, srcSize.width, srcSize.height, run.gridTier);
+    const ignoreSelf = new Set([uid]);
+    const overlaps = getOverlappingItems(
+      run.items,
+      anchor.col,
+      anchor.row,
+      srcSize.width,
+      srcSize.height,
+      ignoreSelf,
+    );
+
+    if (overlaps.length === 0) {
+      if (src.from === 'grid') {
+        if (src.item.col === anchor.col && src.item.row === anchor.row) {
+          return { changed: false };
+        }
+        src.item.col = anchor.col;
+        src.item.row = anchor.row;
+      } else {
+        run.bench.splice(src.index, 1);
+        run.items.push({ ...src.item, col: anchor.col, row: anchor.row });
+      }
+      this.selectedItemUid = src.item.uid;
+      this.persist();
+      this.notify();
+      return { changed: true };
+    }
+
+    // 3) Если перекрыт ровно 1 предмет — пробуем мердж/крафт/своп
+    if (overlaps.length === 1) {
+      const target = overlaps[0];
+      if (canMerge(src.item, target)) {
+        if (src.from === 'grid') run.items.splice(src.index, 1);
+        else run.bench.splice(src.index, 1);
         const tIdx = run.items.findIndex((i) => i.uid === target.uid);
         const merged = mergeItems(src.item, target);
         run.items[tIdx] = merged;
@@ -733,44 +943,90 @@ export class GameStore {
         return { merged: true, changed: true };
       }
 
-      // Swap: меняем местами
+      const craftResult = canCraft(src.item, target);
+      if (craftResult) {
+        const resSize = getItemSize(craftResult);
+        const ignore = new Set([src.item.uid, target.uid]);
+        const spot = findBestPlacementNear(
+          run.items,
+          target.col,
+          target.row,
+          resSize.width,
+          resSize.height,
+          run.gridTier,
+          ignore,
+        );
+        if (spot) {
+          if (src.from === 'grid') run.items.splice(src.index, 1);
+          else run.bench.splice(src.index, 1);
+          const tIdx = run.items.findIndex((i) => i.uid === target.uid);
+          const crafted = craftItems(src.item, target, craftResult, spot.col, spot.row);
+          run.items[tIdx] = crafted;
+          this.selectedItemUid = crafted.uid;
+          this.persist();
+          this.notify();
+          return { crafted: craftResult, changed: true };
+        }
+        if (run.bench.length < BENCH_MAX_SLOTS || src.from === 'bench') {
+          if (src.from === 'grid') run.items.splice(src.index, 1);
+          else run.bench.splice(src.index, 1);
+          const tIdx = run.items.findIndex((i) => i.uid === target.uid);
+          run.items.splice(tIdx, 1);
+          const crafted = craftItems(src.item, target, craftResult, -1, -1);
+          run.bench.push(crafted);
+          this.selectedItemUid = crafted.uid;
+          this.persist();
+          this.notify();
+          return { crafted: craftResult, changed: true };
+        }
+      }
+
+      // Своп: проверяем, влезают ли оба
+      const targetSize = getItemSize(target.defId);
       if (src.from === 'grid') {
+        const ignoreBoth = new Set([src.item.uid, target.uid]);
         const oldCol = src.item.col;
         const oldRow = src.item.row;
-        src.item.col = target.col;
-        src.item.row = target.row;
-        target.col = oldCol;
-        target.row = oldRow;
+        const targetDest = clampAnchor(oldCol, oldRow, targetSize.width, targetSize.height, run.gridTier);
+        if (
+          canPlaceAt(run.items, anchor.col, anchor.row, srcSize.width, srcSize.height, run.gridTier, ignoreBoth) &&
+          canPlaceAt(
+            [...run.items.filter((i) => !ignoreBoth.has(i.uid)), { ...src.item, col: anchor.col, row: anchor.row }],
+            targetDest.col,
+            targetDest.row,
+            targetSize.width,
+            targetSize.height,
+            run.gridTier,
+          )
+        ) {
+          src.item.col = anchor.col;
+          src.item.row = anchor.row;
+          target.col = targetDest.col;
+          target.row = targetDest.row;
+          this.selectedItemUid = src.item.uid;
+          this.persist();
+          this.notify();
+          return { changed: true };
+        }
       } else {
         // src со скамейки <-> target из сетки
         const tIdx = run.items.findIndex((i) => i.uid === target.uid);
         run.bench[src.index] = { ...target, col: -1, row: -1 };
-        run.items[tIdx] = { ...src.item, col, row };
+        run.items[tIdx] = { ...src.item, col: anchor.col, row: anchor.row };
+        this.selectedItemUid = src.item.uid;
+        this.persist();
+        this.notify();
+        return { changed: true };
       }
-      this.selectedItemUid = src.item.uid;
-      this.persist();
-      this.notify();
-      return { changed: true };
     }
 
-    // Пустая клетка сетки
-    if (src.from === 'grid') {
-      src.item.col = col;
-      src.item.row = row;
-    } else {
-      run.bench.splice(src.index, 1);
-      run.items.push({ ...src.item, col, row });
-    }
-    this.selectedItemUid = src.item.uid;
-    this.persist();
-    this.notify();
-    return { changed: true };
+    return { changed: false };
   }
 
   public dropOnBenchSlot(
     uid: string,
     benchIdx: number,
-  ): { merged?: boolean; changed?: boolean } {
+  ): { merged?: boolean; crafted?: ItemId; changed?: boolean } {
     const run = this.save.activeRun;
     if (!run || benchIdx < 0 || benchIdx >= BENCH_MAX_SLOTS) return { changed: false };
 
@@ -795,15 +1051,38 @@ export class GameStore {
         return { merged: true, changed: true };
       }
 
+      const craftResult = canCraft(src.item, target);
+      if (craftResult) {
+        if (src.from === 'grid') run.items.splice(src.index, 1);
+        else run.bench.splice(src.index, 1);
+        const tIdx = run.bench.findIndex((i) => i.uid === target.uid);
+        const crafted = craftItems(src.item, target, craftResult, -1, -1);
+        run.bench[tIdx] = crafted;
+        this.selectedItemUid = crafted.uid;
+        this.persist();
+        this.notify();
+        return { crafted: craftResult, changed: true };
+      }
+
       // Swap
       if (src.from === 'bench') {
         const tmp = run.bench[benchIdx];
         run.bench[benchIdx] = src.item;
         run.bench[src.index] = tmp;
       } else {
-        const oldCol = src.item.col;
-        const oldRow = src.item.row;
-        run.items[src.index] = { ...target, col: oldCol, row: oldRow };
+        const tSize = getItemSize(target.defId);
+        const ignoreSrc = new Set([src.item.uid]);
+        const spot = findBestPlacementNear(
+          run.items,
+          src.item.col,
+          src.item.row,
+          tSize.width,
+          tSize.height,
+          run.gridTier,
+          ignoreSrc,
+        );
+        if (!spot) return { changed: false };
+        run.items[src.index] = { ...target, col: spot.col, row: spot.row };
         run.bench[benchIdx] = { ...src.item, col: -1, row: -1 };
       }
       this.selectedItemUid = src.item.uid;
@@ -834,6 +1113,73 @@ export class GameStore {
     if (this.save.meta.crystals < cost) return false;
     this.save.meta.crystals -= cost;
     this.save.meta.upgrades[id] = current + 1;
+    this.persist();
+    this.notify();
+    return true;
+  }
+
+  // === IN-APP PURCHASES ===
+  public isNoAds(): boolean {
+    return Boolean(this.save.meta.noAds);
+  }
+
+  public isIapOwned(id: IapProductId): boolean {
+    if (id === 'no_ads') return Boolean(this.save.meta.noAds);
+    if (id === 'starter_pack') return Boolean(this.save.meta.starterPackBought);
+    return false;
+  }
+
+  public hasGrantedPurchase(purchaseId: string): boolean {
+    if (!purchaseId) return false;
+    return Boolean(this.save.meta.grantedPurchaseIds?.includes(purchaseId));
+  }
+
+  public applyIapProduct(id: IapProductId, purchaseId?: string): boolean {
+    if (!isKnownIapProductId(id)) return false;
+    const def = IAP_PRODUCTS[id];
+    const meta = this.save.meta;
+
+    const cleanPurchaseId = typeof purchaseId === 'string' && purchaseId.trim() ? purchaseId.trim() : '';
+    if (cleanPurchaseId && this.hasGrantedPurchase(cleanPurchaseId)) {
+      return false;
+    }
+
+    const recordPurchase = () => {
+      if (!cleanPurchaseId) return;
+      const list = this.sanitizeGrantedPurchaseIds([...(meta.grantedPurchaseIds ?? []), cleanPurchaseId]);
+      meta.grantedPurchaseIds = list;
+    };
+
+    if (id === 'no_ads') {
+      if (meta.noAds) {
+        recordPurchase();
+        return false;
+      }
+      meta.noAds = true;
+      recordPurchase();
+    } else if (id === 'starter_pack') {
+      if (meta.starterPackBought) {
+        let changed = false;
+        if (!meta.noAds) {
+          meta.noAds = true;
+          changed = true;
+        }
+        recordPurchase();
+        if (changed) {
+          this.persist();
+          this.notify();
+        }
+        return false;
+      }
+      meta.starterPackBought = true;
+      meta.noAds = true;
+      meta.crystals += def.shards;
+      recordPurchase();
+    } else {
+      meta.crystals += def.shards;
+      recordPurchase();
+    }
+
     this.persist();
     this.notify();
     return true;

@@ -7,6 +7,8 @@ class SoundEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private userMuted = false;
   private systemMuted = false;
+  private ambienceMode: 'none' | 'prep' | 'battle' = 'none';
+  private ambienceTimer: number | null = null;
 
   constructor() {
     try {
@@ -30,6 +32,9 @@ class SoundEngine {
     if (!this.userMuted) {
       this.unlock();
       this.playClick();
+      this.scheduleAmbience();
+    } else {
+      this.stopAmbienceTimer();
     }
     return this.userMuted;
   }
@@ -50,17 +55,75 @@ class SoundEngine {
     }
   }
 
-  /** Вызывается при visibilitychange и показе рекламы (требование Яндекс Игр) */
+  /** Вызывается при visibilitychange и показе рекламы (требование веб-площадок) */
   public setSystemMuted(muted: boolean): void {
     this.systemMuted = muted;
-    if (!this.ctx) return;
     if (muted) {
-      if (this.ctx.state === 'running') {
+      this.stopAmbienceTimer();
+      if (this.ctx && this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
       }
     } else if (!this.userMuted) {
       this.resumeCtx();
+      this.scheduleAmbience();
     }
+  }
+
+  public setAmbienceMode(mode: 'none' | 'prep' | 'battle'): void {
+    if (this.ambienceMode === mode) return;
+    this.ambienceMode = mode;
+    this.stopAmbienceTimer();
+    if (mode !== 'none' && !this.userMuted && !this.systemMuted) {
+      this.scheduleAmbience();
+    }
+  }
+
+  private stopAmbienceTimer(): void {
+    if (this.ambienceTimer !== null) {
+      window.clearTimeout(this.ambienceTimer);
+      this.ambienceTimer = null;
+    }
+  }
+
+  private ambienceStep = 0;
+
+  private scheduleAmbience(): void {
+    if (
+      this.ambienceTimer !== null ||
+      this.ambienceMode === 'none' ||
+      this.userMuted ||
+      this.systemMuted
+    ) {
+      return;
+    }
+    const delay = this.ambienceMode === 'battle' ? 460 : 1450;
+    this.ambienceTimer = window.setTimeout(() => {
+      this.ambienceTimer = null;
+      if (this.ambienceMode === 'none') return;
+      if (this.ctx && this.ctx.state === 'running' && !this.userMuted && !this.systemMuted) {
+        const step = this.ambienceStep++;
+        if (this.ambienceMode === 'battle') {
+          // Rhythmic war-drum pulse + low battle brass drone on downbeats
+          const accent = step % 4 === 0;
+          this.tone(accent ? 76 : 62, accent ? 0.2 : 0.12, 'sine', accent ? 0.042 : 0.024, 0, 38);
+          if (accent) {
+            this.noise(0.06, 'lowpass', 360, 0.022);
+          } else if (step % 4 === 2) {
+            this.noise(0.035, 'bandpass', 1200, 0.014, 0, 2);
+          }
+        } else {
+          // Medieval tavern lute / harp arpeggio in D Dorian
+          const motif = [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66];
+          const root = step % 8 < 4 ? 146.83 : 130.81;
+          const note = motif[step % motif.length];
+          this.tone(note, 0.65, 'triangle', 0.022, 0, note * 0.996);
+          if (step % 2 === 0) {
+            this.tone(root, 0.9, 'sine', 0.018, 0.02, root * 0.998);
+          }
+        }
+      }
+      this.scheduleAmbience();
+    }, delay);
   }
 
   public unlock(): void {
@@ -224,24 +287,51 @@ class SoundEngine {
     this.tone(660, 0.16, 'sine', 0.1, 0.12);
   }
 
-  public playMerge(): void {
+  public playMerge(level = 2): void {
     this.unlock();
-    this.tone(440, 0.09, 'triangle', 0.11, 0);
-    this.tone(554, 0.09, 'triangle', 0.11, 0.055);
-    this.tone(659, 0.12, 'triangle', 0.12, 0.11);
-    this.tone(880, 0.2, 'sine', 0.12, 0.165);
+    const lift = Math.pow(1.06, Math.max(0, level - 2));
+    this.tone(440 * lift, 0.09, 'triangle', 0.11, 0);
+    this.tone(554 * lift, 0.09, 'triangle', 0.11, 0.05);
+    this.tone(659 * lift, 0.12, 'triangle', 0.12, 0.1);
+    this.tone(880 * lift, 0.24, 'sine', 0.13, 0.155);
+  }
+
+  public playCraft(): void {
+    this.unlock();
+    // Forge anvil strike + shimmering legendary chord
+    this.noise(0.08, 'highpass', 2400, 0.09);
+    this.tone(523.25, 0.14, 'triangle', 0.13, 0);
+    this.tone(659.25, 0.16, 'triangle', 0.12, 0.06);
+    this.tone(783.99, 0.18, 'triangle', 0.13, 0.12);
+    this.tone(1046.5, 0.34, 'sine', 0.14, 0.18);
+    this.tone(1567.98, 0.28, 'sine', 0.08, 0.22);
+  }
+
+  public playBossHorn(): void {
+    this.unlock();
+    this.tone(110, 0.45, 'sawtooth', 0.09, 0, 98);
+    this.tone(164.8, 0.42, 'triangle', 0.07, 0.04, 146.8);
+    this.noise(0.28, 'lowpass', 320, 0.05, 0);
   }
 
   // === COMBAT ===
   public playWeaponHit(defId: ItemId | undefined, isCrit: boolean): void {
-    if (defId === 'dagger') {
+    if (defId === 'dagger' || defId === 'venom_fang') {
       // Быстрый тонкий «чик»
       this.noise(0.045, 'highpass', this.jitter(2900, 0.08), 0.07);
       this.tone(this.jitter(880, 0.08), 0.05, 'triangle', 0.07, 0, 380);
-    } else if (defId === 'axe') {
+    } else if (defId === 'axe' || defId === 'greatsword') {
       // Тяжёлый глухой рубящий удар
       this.tone(this.jitter(135, 0.06), 0.13, 'sawtooth', 0.12, 0, 48);
       this.noise(0.11, 'lowpass', this.jitter(620, 0.08), 0.11);
+    } else if (defId === 'fire_orb' || defId === 'flame_blade') {
+      // Огненный всплеск + звон
+      this.noise(0.12, 'bandpass', this.jitter(950, 0.1), 0.1, 0, 1.4);
+      this.tone(this.jitter(340, 0.07), 0.1, 'sawtooth', 0.09, 0, 140);
+    } else if (defId === 'vamp_fang') {
+      // Кровавый укус
+      this.tone(this.jitter(620, 0.06), 0.08, 'triangle', 0.085, 0, 260);
+      this.noise(0.05, 'bandpass', 2100, 0.055);
     } else if (defId === 'bow') {
       // Щипок тетивы + мягкое попадание
       this.tone(this.jitter(440, 0.07), 0.065, 'triangle', 0.07, 0, 190);

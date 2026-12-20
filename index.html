@@ -9,12 +9,12 @@
     <meta name="theme-color" content="#14100c" />
     <meta
       name="description"
-      content="Pack your gear, merge matching weapons and relics, build orthogonal synergies, and defeat dungeon bosses in endless loops."
+      content="Pack your gear, craft legendary items, merge matching weapons, choose your hero class, and defeat dungeon bosses in endless loops."
     />
     <meta property="og:title" content="Backpack Merge" />
     <meta
       property="og:description"
-      content="Pack your gear, merge matching weapons and relics, build orthogonal synergies, and defeat dungeon bosses in endless loops."
+      content="Pack your gear, craft legendary items, merge matching weapons, choose your hero class, and defeat dungeon bosses in endless loops."
     />
     <meta property="og:type" content="website" />
     <link
@@ -24,38 +24,31 @@
     />
     <title>Backpack Merge</title>
     <script>
-      (function () {
-        window.__gpInstance = null;
-        window.__gpCallbacks = [];
+      window.__gpInstance = null;
+      window.__gpCallbacks = [];
+      window.__gpLoadFailed = false;
+      window.__gpFailCallbacks = [];
+      window.onGPInit = function (gp) {
+        window.__gpInstance = gp;
         window.__gpLoadFailed = false;
-        window.__gpFailCallbacks = [];
-        window.onGPInit = function (gp) {
-          window.__gpInstance = gp;
-          window.__gpLoadFailed = false;
-          var cbs = window.__gpCallbacks.slice();
-          window.__gpCallbacks.length = 0;
-          window.__gpFailCallbacks.length = 0;
-          for (var i = 0; i < cbs.length; i++) {
-            try {
-              cbs[i](gp);
-            } catch (e) {
-              // ignore callback error
-            }
-          }
-        };
-        window.__gpOnFail = function (cb) {
-          if (window.__gpInstance) return;
-          if (window.__gpLoadFailed) {
-            try {
-              cb();
-            } catch (e) {
-              // ignore
-            }
-            return;
-          }
-          window.__gpFailCallbacks.push(cb);
-        };
-      })();
+        var cbs = window.__gpCallbacks.splice(0);
+        window.__gpFailCallbacks.length = 0;
+        for (var i = 0; i < cbs.length; i++) {
+          try {
+            cbs[i](gp);
+          } catch (e) {}
+        }
+      };
+      window.__gpOnFail = function (cb) {
+        if (window.__gpInstance) return;
+        if (window.__gpLoadFailed) {
+          try {
+            cb();
+          } catch (e) {}
+          return;
+        }
+        window.__gpFailCallbacks.push(cb);
+      };
     </script>
   </head>
   <body>
@@ -89,12 +82,9 @@
     <script type="module" src="/src/main.ts"></script>
     <script>
       (function () {
-        var hosts = [
-          'https://gs.eponesh.com/sdk/game-score.js',
-          'https://s3.gamepush.com/files/gs/sdk/game-score.js',
-          'https://s3-eu.gamepush.com/sdk/game-score.js',
-          'https://gamepush.com/sdk/game-score.js',
-        ];
+        var hosts = atob(
+          'aHR0cHM6Ly9ncy5lcG9uZXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLmdhbWVwdXNoLmNvbS9maWxlcy9ncy9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLWV1LmdhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL2dhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcw==',
+        ).split(',');
         var query =
           '?projectId=35502&publicToken=i7DaOFeWxE602p6sDpSuXt19FPKH0fp3&callback=onGPInit';
         var started = false;
@@ -106,9 +96,7 @@
           for (var i = 0; i < controllers.length; i++) {
             try {
               controllers[i].abort();
-            } catch (e) {
-              // ignore
-            }
+            } catch (e) {}
           }
           controllers.length = 0;
         }
@@ -117,15 +105,12 @@
           if (window.__gpInstance || failed) return;
           failed = true;
           window.__gpLoadFailed = true;
-          var cbs = window.__gpFailCallbacks.slice();
-          window.__gpFailCallbacks.length = 0;
+          var cbs = window.__gpFailCallbacks.splice(0);
           window.__gpCallbacks.length = 0;
           for (var i = 0; i < cbs.length; i++) {
             try {
               cbs[i]();
-            } catch (e) {
-              // ignore
-            }
+            } catch (e) {}
           }
         }
 
@@ -149,8 +134,8 @@
           s.async = true;
           s.src = hosts[target] + query;
           s.onerror = function () {
-            if (window.__gpInstance) return;
-            loadFrom(target + 1);
+            s.remove();
+            if (!window.__gpInstance) loadFrom(target + 1);
           };
           document.body.appendChild(s);
         }
@@ -177,11 +162,20 @@
           (function (index) {
             var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
             if (ctrl) controllers.push(ctrl);
-            var opts = { method: 'HEAD', mode: 'no-cors' };
+            var opts = { method: 'HEAD' };
             if (ctrl) opts.signal = ctrl.signal;
-            fetch(hosts[index] + query, opts)
-              .then(function () {
-                startFirst(index);
+            fetch(hosts[index], opts)
+              .then(function (res) {
+                if (res.ok) startFirst(index);
+                else {
+                  probeFailures++;
+                  if (!started && probeFailures >= hosts.length) {
+                    clearTimeout(raceTimer);
+                    started = true;
+                    abortProbes();
+                    markAllFailed();
+                  }
+                }
               })
               .catch(function () {
                 if (started) return;

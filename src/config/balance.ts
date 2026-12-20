@@ -1,5 +1,6 @@
-import type { GridTier, ItemId, ItemLevel, MetaState, UpgradeId } from '../types';
+import type { GridTier, HeroClassId, ItemId, ItemLevel, MetaState, UpgradeId } from '../types';
 import { WAVES_PER_BIOME, WAVES_PER_LOOP, getLoopNumber } from './biomes';
+import { getHeroClass } from './heroes';
 import { aggregateModifiers, type ModifierMap } from './modifiers';
 
 export interface GridDims {
@@ -84,22 +85,21 @@ export function getEnemyStats(wave: number): EnemyWaveStats {
   let baseAtk: number;
 
   if (w <= WAVES_PER_LOOP) {
-    // Круг I (волны 1..20): волны 1-5 без модификаторов, далее мягкая поправка под дары локаций
+    // Круг I (волны 1..20): откалибровано под тетрис-сетку (1×2 / 2×1 / 2×2), 3 класса и крафт
     const biomesCleared = Math.floor((w - 1) / WAVES_PER_BIOME);
-    baseHp = (45 * Math.pow(1.21, w - 1) + 11 * (w - 1)) * (1 + 0.11 * biomesCleared);
-    baseAtk = (6 * Math.pow(1.15, w - 1) + 1.3 * (w - 1)) * (1 + 0.06 * biomesCleared);
+    baseHp = (48 * Math.pow(1.245, w - 1) + 14 * (w - 1)) * (1 + 0.12 * biomesCleared);
+    baseAtk = (6 * Math.pow(1.18, w - 1) + 1.6 * (w - 1)) * (1 + 0.08 * biomesCleared);
   } else {
     // Вечное возвращение (Круг II+, волны 21+):
-    // учитывает как бонусы Круга, так и накопленные модификаторы каждые 5 волн
-    const hp20 = (45 * Math.pow(1.21, 19) + 11 * 19) * (1 + 0.11 * 3);
-    const atk20 = (6 * Math.pow(1.15, 19) + 1.3 * 19) * (1 + 0.06 * 3);
+    const hp20 = (48 * Math.pow(1.245, 19) + 14 * 19) * (1 + 0.12 * 3);
+    const atk20 = (6 * Math.pow(1.18, 19) + 1.6 * 19) * (1 + 0.08 * 3);
     const extra = w - WAVES_PER_LOOP;
-    baseHp = hp20 * Math.pow(1.062, extra) * (1 + 0.08 * loopIdx);
-    baseAtk = atk20 * Math.pow(1.048, extra) * (1 + 0.06 * loopIdx);
+    baseHp = hp20 * Math.pow(1.068, extra) * (1 + 0.08 * loopIdx);
+    baseAtk = atk20 * Math.pow(1.052, extra) * (1 + 0.06 * loopIdx);
   }
 
-  const maxHp = Math.round(baseHp * (isBoss ? 1.55 : 1));
-  const attack = Math.round(baseAtk * (isBoss ? 1.22 : 1));
+  const maxHp = Math.round(baseHp * (isBoss ? 1.6 : 1));
+  const attack = Math.round(baseAtk * (isBoss ? 1.25 : 1));
   const goldReward = 7 + Math.min(35, Math.floor(w * 1.5)) + (isBoss ? 8 : 0) + loopIdx * 4;
 
   const name = isBoss
@@ -206,14 +206,16 @@ export function getPlayerMaxHp(
   meta: MetaState,
   wave = 1,
   modifiers?: ModifierMap,
+  heroClass?: HeroClassId,
 ): number {
   const completedLoops = Math.max(0, getLoopNumber(wave) - 1);
   const modHp = aggregateModifiers(modifiers).bonusMaxHp;
-  return 100 + 15 * (meta.upgrades.max_hp ?? 0) + completedLoops * LOOP_BONUS_HP + modHp;
+  const heroHp = getHeroClass(heroClass).bonusMaxHp;
+  return 100 + 15 * (meta.upgrades.max_hp ?? 0) + completedLoops * LOOP_BONUS_HP + modHp + heroHp;
 }
 
-export function getStartGold(meta: MetaState): number {
-  return 10 + 3 * (meta.upgrades.start_gold ?? 0);
+export function getStartGold(meta: MetaState, heroClass?: HeroClassId): number {
+  return 10 + 3 * (meta.upgrades.start_gold ?? 0) + getHeroClass(heroClass).bonusStartGold;
 }
 
 export function getGlobalDmgMult(meta: MetaState): number {

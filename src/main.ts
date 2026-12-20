@@ -1,9 +1,10 @@
 import './style.css';
 import { sound } from './audio/sound';
 import { formatLoopNumeral } from './config/biomes';
+import { IAP_PRODUCTS } from './config/iap';
 import { rollModifierChoices } from './config/modifiers';
 import { initLang, t } from './i18n';
-import { platform } from './platform/gamepush';
+import { GamePushPlatform } from './platform/gamepush';
 import { GameStore } from './state/store';
 import {
   FIXED_DT,
@@ -13,8 +14,11 @@ import {
 } from './systems/battleEngine';
 import { BattleCanvasRenderer } from './ui/battleCanvas';
 import { DomScreens } from './ui/domScreens';
+import { ensureItemArtDefs } from './ui/itemArt';
+import { preloadBattleAssets } from './ui/sprites';
+import type { IapProductId } from './types';
 
-// Отключаем контекстное меню и случайный скролл клавиатурой (требования модерации Яндекс Игр)
+// Отключаем контекстное меню и случайный скролл клавиатурой (требования модерации веб-площадок)
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener(
   'keydown',
@@ -48,24 +52,73 @@ window.addEventListener(
 );
 
 async function bootstrap(): Promise<void> {
+  ensureItemArtDefs();
+  preloadBattleAssets();
   const uiRoot = document.getElementById('ui-root');
   const canvas = document.getElementById('battle') as HTMLCanvasElement | null;
   if (!uiRoot || !canvas) {
     throw new Error('Root elements #ui-root or #battle not found');
   }
 
-  await platform.init();
-  initLang(platform.getLang());
+  const platform = new GamePushPlatform();
+  initLang(null);
   canvas.setAttribute('aria-label', t('battleArenaLabel'));
 
   const store = new GameStore();
   store.setPersistCallback((data) => platform.saveData(data));
 
-  const saved = await platform.loadSave();
-  store.hydrate(saved);
-  if (store.save.meta.bestWave > 0) {
-    void platform.submitScore(store.save.meta.bestWave);
-  }
+  // Hydrate synchronously from localStorage for instant 0ms first paint
+  store.hydrate(platform.loadLocalSaveSync());
+  platform.setAdsDisabled(store.isNoAds());
+
+  let purchaseFlowActive = false;
+
+  const syncPurchases = async (): Promise<number> => {
+    if (purchaseFlowActive) return 0;
+    purchaseFlowActive = true;
+    try {
+      const ownedOrPending = await platform.fetchOwnedOrPendingPurchases();
+      let appliedCount = 0;
+      let needsFlush = false;
+
+      for (const entry of ownedOrPending) {
+        const id: IapProductId = typeof entry === 'string' ? entry : entry;
+        const def = IAP_PRODUCTS[id];
+        if (!def) continue;
+        if (def.consumable) {
+          // Consume only if confirmed applied or already granted; avoid re-granting on failed consume
+          const consumeKey = `pending_consume:${id}`;
+          const alreadyGranted = store.hasGrantedPurchase?.(consumeKey) ?? false;
+          if (!alreadyGranted) {
+            const applied = store.applyIapProduct(id);
+            if (applied) {
+              appliedCount += 1;
+              needsFlush = true;
+            }
+          }
+          if (needsFlush) {
+            await platform.flushCloudSave();
+            needsFlush = false;
+          }
+          await platform.consumeProduct(id);
+        } else {
+          const applied = store.applyIapProduct(id);
+          if (applied) {
+            appliedCount += 1;
+            needsFlush = true;
+          }
+        }
+      }
+
+      platform.setAdsDisabled(store.isNoAds());
+      if (needsFlush) {
+        await platform.flushCloudSave();
+      }
+      return appliedCount;
+    } finally {
+      purchaseFlowActive = false;
+    }
+  };
 
   const renderer = new BattleCanvasRenderer(canvas);
 
@@ -73,46 +126,24 @@ async function bootstrap(): Promise<void> {
   let accumulator = 0;
   let battleEndDelay = 0;
   let isPaused = false;
+  let sdkMuted = false;
   let godMode = false;
   let lastFrameTime = performance.now();
 
   platform.onPauseChange((paused) => {
     isPaused = paused;
-    sound.setSystemMuted(paused);
+    sound.setSystemMuted(isPaused || sdkMuted);
     if (!paused) {
       lastFrameTime = performance.now();
     }
   });
 
-  const hasRewardedAds = (): boolean =>
-    typeof platform.hasRewardedAds === 'function' ? platform.hasRewardedAds() : true;
-  const hasLeaderboard = (): boolean =>
-    typeof platform.hasLeaderboard === 'function' ? platform.hasLeaderboard() : true;
-
-  const syncMenuBackdrop = (): void => {
-    if (store.screen === 'MENU') {
-      canvas.classList.add('visible', 'menu-bg');
-      renderer.resize();
-      if (typeof renderer.renderMenuBackdrop === 'function') {
-        renderer.renderMenuBackdrop('tavern');
-      }
-    } else if (store.screen === 'BATTLE') {
-      canvas.classList.remove('menu-bg');
-      canvas.classList.add('visible');
-    } else {
-      canvas.classList.remove('visible', 'menu-bg');
-    }
-  };
-
-  window.addEventListener('resize', () => {
-    if (store.screen === 'MENU') {
-      syncMenuBackdrop();
-    }
+  platform.onSdkMuteChange((muted) => {
+    sdkMuted = muted;
+    sound.setSystemMuted(isPaused || sdkMuted);
   });
 
   const ui = new DomScreens(uiRoot, store, {
-    hasRewardedAds,
-    hasLeaderboard,
     onStartNewRun: () => {
       store.startNewRun();
       platform.gameplayStart();
@@ -140,7 +171,9 @@ async function bootstrap(): Promise<void> {
       if (currentSim.events.length > 0) {
         renderer.pushEvents(currentSim.events);
       }
-      canvas.classList.remove('menu-bg');
+      if (currentSim.isBoss) {
+        sound.playBossHorn();
+      }
       canvas.classList.add('visible');
     },
     onToggleSpeed: () => {
@@ -149,10 +182,10 @@ async function bootstrap(): Promise<void> {
     onBackToMenu: () => {
       const fromResult = store.screen === 'RESULT';
       currentSim = null;
+      canvas.classList.remove('visible');
       platform.gameplayStop();
       platform.flushCloudSave();
       store.goToMenu();
-      syncMenuBackdrop();
       if (fromResult) {
         void platform.showInterstitial();
       }
@@ -215,16 +248,107 @@ async function bootstrap(): Promise<void> {
         t('lbAnonymous'),
         t('lbYou'),
       ),
+    isRewardedAvailable: () => platform.isRewardedAvailable(),
+    isLeaderboardAvailable: () => platform.isLeaderboardAvailable(),
+    isPaymentsAvailable: () => platform.isPaymentsAvailable(),
+    onFetchIapCatalog: () => platform.fetchIapCatalog(),
+    onPurchaseIap: async (id: IapProductId) => {
+      const def = IAP_PRODUCTS[id];
+      if (!def || purchaseFlowActive) return false;
+      if (!def.consumable && store.isIapOwned(id)) return false;
+      purchaseFlowActive = true;
+      try {
+        const res = await platform.purchaseProduct(id);
+        if (!res.ok) {
+          if (!res.cancelled) {
+            ui.showToast(t('toastPurchaseFailed'));
+          }
+          return false;
+        }
+        const purchaseId = (res as { ok: boolean; cancelled?: boolean; purchaseId?: string }).purchaseId;
+        const applied = store.applyIapProduct(id, purchaseId);
+        platform.setAdsDisabled(store.isNoAds());
+        await platform.flushCloudSave();
+        if (def.consumable) {
+          await platform.consumeProduct(id);
+        }
+        if (applied) {
+          sound.playVictory();
+          ui.showToast(t('iapToastSuccess'));
+        }
+        return true;
+      } catch {
+        ui.showToast(t('toastPurchaseFailed'));
+        return false;
+      } finally {
+        purchaseFlowActive = false;
+      }
+    },
+    onRestoreIap: () => syncPurchases(),
+    onLangChanged: (lang) => {
+      canvas.setAttribute('aria-label', t('battleArenaLabel'));
+      platform.setLang(lang);
+    },
+    onMuteChanged: (muted) => platform.notifyUserMute(muted),
+  });
+
+  platform.onLangChange((lang) => {
+    initLang(lang);
+    canvas.setAttribute('aria-label', t('battleArenaLabel'));
+    if (!ui.hasActiveDrag()) {
+      ui.render();
+    }
+  });
+
+  let sdkHydrated = false;
+  let readyCalled = false;
+  const hydrateFromSdk = async (): Promise<void> => {
+    const sdkLang = platform.getLang();
+    if (sdkLang) {
+      initLang(sdkLang);
+      canvas.setAttribute('aria-label', t('battleArenaLabel'));
+    }
+    if (platform.isSdkLoaded() && !sdkHydrated) {
+      sdkHydrated = true;
+      if (store.screen === 'MENU') {
+        const cloudSave = await platform.loadSave();
+        store.mergeCloudSave(cloudSave);
+      }
+      platform.setAdsDisabled(store.isNoAds());
+      await syncPurchases();
+      if (store.save.meta.bestWave > 0) {
+        void platform.submitScore(store.save.meta.bestWave);
+      }
+    }
+    if (!readyCalled) {
+      readyCalled = true;
+      platform.ready();
+    }
+    if (store.screen === 'MENU') {
+      void platform.showPreloaderOnce();
+    }
+    if (!ui.hasActiveDrag() && store.screen !== 'BATTLE') {
+      ui.render();
+    }
+  };
+
+  platform.onLateInit(() => {
+    void hydrateFromSdk();
   });
 
   store.subscribe(() => {
-    syncMenuBackdrop();
+    if (store.screen !== 'BATTLE') {
+      canvas.classList.remove('visible');
+      sound.setAmbienceMode(store.screen === 'RESULT' ? 'none' : 'prep');
+    } else {
+      sound.setAmbienceMode('battle');
+    }
     ui.render();
   });
 
-  syncMenuBackdrop();
+  // Paint immediately so players never stare at a blank screen waiting for SDK CDN
   ui.render();
-  platform.ready();
+  void platform.init().then(() => hydrateFromSdk());
 
   // Отладочный режим (только в npm run dev; полностью вырезается из production dist.zip)
   if (import.meta.env.DEV) {
@@ -329,7 +453,7 @@ async function bootstrap(): Promise<void> {
             platform.flushCloudSave();
           } else if (res.type === 'offer_revive') {
             platform.gameplayStop();
-            if (!hasRewardedAds()) {
+            if (!platform.isRewardedAvailable()) {
               sound.playDefeat();
               store.declineRevive();
               platform.flushCloudSave();
@@ -345,7 +469,8 @@ async function bootstrap(): Promise<void> {
       }
 
       if (currentSim) {
-        renderer.render(currentSim, rawDt);
+        renderer.render(currentSim, rawDt, speedMult, accumulator);
+        ui.updateBattleDock(currentSim, accumulator);
       }
     }
 

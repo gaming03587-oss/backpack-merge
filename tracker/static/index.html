@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backpack Merge — Трекер площадок</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1117'/%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='none' stroke='%232a3142' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%235b8cff'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e6e9f0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      Backpack Merge <span>— Трекер площадок</span>
+    </div>
+    <span class="pill agy-pill" id="agyBadge" title="Статус agy CLI">
+      <span class="dot"></span>
+      <span id="agyBadgeText">agy: проверка…</span>
+    </span>
+    <span class="pill muted small" id="updatedAt" title="Время последнего обновления данных">Обновлено: —</span>
+    <div class="spacer"></div>
+    <button class="btn" id="btnSyncContext" type="button" title="Синхронизировать статусы площадок в CONTEXT.md">
+      ↻ CONTEXT.md
+    </button>
+    <a class="btn" id="btnExport" href="/api/export" download title="Скачать резервную копию state.json">
+      ⬇ Бэкап
+    </a>
+    <button class="btn" id="btnCheck" type="button" title="Перепроверить URL площадок, сборки на Desktop и git (клавиша R)">
+      ↻ Проверить площадки
+    </button>
+    <button class="btn primary" id="btnQuickAnalyze" type="button" title="Перейти к ИИ-анализу на gemini-helium-low">
+      ✦ Анализ (Helium Low)
+    </button>
+  </header>
+
+  <!-- KPI Strip: 3 Platform Cards -->
+  <section class="kpi-strip" id="kpiStrip" aria-label="Сводка по площадкам">
+    <div class="kpi-loading muted small">Загрузка площадок…</div>
+  </section>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-bar" role="tablist" aria-label="Разделы трекера">
+    <button class="tab on" role="tab" aria-selected="true" data-tab="moderation" title="Клавиша 1">
+      Обзор и модерация <i id="tabCountEvents">0</i>
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="versions" title="Клавиша 2">
+      Сборки и версии <i id="tabCountVersions">0</i>
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="analysis" title="Клавиша 3">
+      ИИ-анализ (agy / Helium Low) <i id="tabCountAnalyses">0</i>
+    </button>
+    <div class="spacer"></div>
+    <span class="status small" id="globalStatus"></span>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="workspace">
+    <!-- TAB 1: Moderation & Overview -->
+    <section class="tab-panel" id="panel-moderation" role="tabpanel">
+      <div class="split-grid mod-grid">
+        <!-- Left: Platform selector + Timeline + Add event -->
+        <div class="pane pane-left">
+          <div class="pane-head">
+            <div class="seg" id="platformSeg" role="group" aria-label="Выбор площадки"></div>
+            <div class="spacer"></div>
+            <span class="pill small" id="selectedHttpPill">HTTP: —</span>
+          </div>
+
+          <div class="pane-scroll">
+            <!-- Add Event Form -->
+            <div class="card">
+              <div class="card-h">
+                <span>Добавить событие модерации</span>
+                <span class="muted small" id="eventPlatformLabel">—</span>
+              </div>
+              <form id="eventForm" class="event-form">
+                <div class="form-row-3">
+                  <label class="field-col">
+                    <span>Тип</span>
+                    <select id="evType" name="type">
+                      <option value="submission">Отправка</option>
+                      <option value="rejection">Отказ / замечание</option>
+                      <option value="appeal">Апелляция</option>
+                      <option value="update">Обновление</option>
+                      <option value="approval">Одобрение</option>
+                      <option value="reply">Ответ площадки</option>
+                      <option value="note">Заметка</option>
+                    </select>
+                  </label>
+                  <label class="field-col">
+                    <span>Дата</span>
+                    <input id="evDate" name="date" type="date">
+                  </label>
+                  <label class="field-col">
+                    <span>Источник</span>
+                    <input id="evSource" name="source" type="text" placeholder="email / панель / вручную">
+                  </label>
+                </div>
+                <label class="field-col">
+                  <span>Заголовок</span>
+                  <input id="evTitle" name="title" type="text" required placeholder="Например: Замечание по рекламе при старте">
+                </label>
+                <label class="field-col">
+                  <span>Детали / текст ответа</span>
+                  <textarea id="evBody" name="body" rows="2" placeholder="Подробности, цитата модератора, что исправлено… (Ctrl+Enter — добавить)"></textarea>
+                </label>
+                <div class="form-actions">
+                  <button class="btn primary tiny" type="submit" id="btnAddEvent">+ Добавить событие</button>
+                  <button class="btn ghost tiny" type="reset">Очистить</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Timeline -->
+            <div class="card">
+              <div class="card-h">
+                <span>Журнал модерации</span>
+                <span class="muted small" id="timelineCount">0 событий</span>
+              </div>
+              <div id="timeline" class="timeline"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Editable metadata + Checklist -->
+        <aside class="pane pane-right">
+          <div class="pane-scroll">
+            <!-- Metadata Form -->
+            <div class="card">
+              <div class="card-h">
+                <span class="card-h-title">
+                  Параметры площадки
+                  <span class="chip warn hidden" id="metaDirtyBadge">есть изменения</span>
+                </span>
+                <button class="btn primary tiny" id="btnSaveMeta" type="button" title="Сохранить параметры (Ctrl+S)">Сохранить</button>
+              </div>
+              <form id="metaForm" class="meta-form">
+                <div class="form-row-2">
+                  <label class="field-col">
+                    <span>Статус релиза</span>
+                    <select id="mStatus" name="status">
+                      <option value="draft">Черновик</option>
+                      <option value="in_review">На модерации</option>
+                      <option value="changes_requested">Нужны правки</option>
+                      <option value="rejected">Отклонено</option>
+                      <option value="published">Опубликовано</option>
+                      <option value="paused">На паузе</option>
+                      <option value="not_started">Не начато</option>
+                    </select>
+                  </label>
+                  <label class="field-col">
+                    <span>Статус модерации</span>
+                    <select id="mModStatus" name="moderation_status">
+                      <option value="not_submitted">Не отправлено</option>
+                      <option value="pending">Ожидает проверки</option>
+                      <option value="in_review">На проверке</option>
+                      <option value="changes_requested">Запрошены правки</option>
+                      <option value="rejected">Отклонено</option>
+                      <option value="approved">Одобрено</option>
+                      <option value="published">Опубликовано</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="form-row-2">
+                  <label class="field-col">
+                    <span>Project / App ID</span>
+                    <input id="mProjectId" name="project_id" type="text" placeholder="35502">
+                  </label>
+                  <label class="field-col">
+                    <span>Загруженная версия</span>
+                    <input id="mUploadedVersion" name="uploaded_version" type="text" placeholder="backpack-merge-gp-v14.zip">
+                  </label>
+                </div>
+                <div class="field-col">
+                  <div class="field-label-row">
+                    <label for="mUrl">Публичный URL (магазин)</label>
+                    <span class="url-status-slot" id="urlStatus_url"></span>
+                  </div>
+                  <div class="input-with-action">
+                    <input id="mUrl" name="url" type="url" placeholder="https://…">
+                    <a class="btn tiny icon-btn disabled" id="openUrl_url" href="#" target="_blank" rel="noopener noreferrer" title="Открыть публичный URL">↗</a>
+                  </div>
+                </div>
+                <div class="field-col">
+                  <div class="field-label-row">
+                    <label for="mPanelUrl">URL панели разработчика</label>
+                    <span class="url-status-slot" id="urlStatus_panel_url"></span>
+                  </div>
+                  <div class="input-with-action">
+                    <input id="mPanelUrl" name="panel_url" type="url" placeholder="https://…">
+                    <a class="btn tiny icon-btn disabled" id="openUrl_panel_url" href="#" target="_blank" rel="noopener noreferrer" title="Открыть панель разработчика">↗</a>
+                  </div>
+                </div>
+                <div class="field-col">
+                  <div class="field-label-row">
+                    <label for="mDraftUrl">URL черновика / превью</label>
+                    <span class="url-status-slot" id="urlStatus_draft_url"></span>
+                  </div>
+                  <div class="input-with-action">
+                    <input id="mDraftUrl" name="draft_url" type="url" placeholder="https://…">
+                    <a class="btn tiny icon-btn disabled" id="openUrl_draft_url" href="#" target="_blank" rel="noopener noreferrer" title="Открыть черновик">↗</a>
+                  </div>
+                </div>
+                <label class="field-col">
+                  <span>Заметки</span>
+                  <textarea id="mNotes" name="notes" rows="3" placeholder="Важные детали, контакты модератора, что проверить перед следующей отправкой…"></textarea>
+                </label>
+              </form>
+            </div>
+
+            <!-- Interactive Checklist -->
+            <div class="card">
+              <div class="card-h">
+                <span>Чек-лист модерации <span class="muted small" id="chkProgressLabel">0/0</span></span>
+                <span class="muted small" id="chkSaveStatus">автосохранение</span>
+              </div>
+              <div class="progress-bar" aria-hidden="true">
+                <div class="progress-fill" id="chkProgressBar" style="width:0%"></div>
+              </div>
+              <div id="checklistItems" class="checklist"></div>
+              <form id="addChecklistForm" class="chk-add-form">
+                <input id="newChecklistLabel" name="new_checklist_label" type="text" placeholder="+ Добавить пункт чек-листа…" aria-label="Новый пункт чек-листа">
+                <button class="btn tiny" type="submit" id="btnAddChecklistItem">Добавить</button>
+              </form>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: Builds & Versions -->
+    <section class="tab-panel hidden" id="panel-versions" role="tabpanel">
+      <div class="versions-wrap">
+        <div class="quick-folders-bar hidden" id="quickFoldersBar" aria-label="Быстрые папки"></div>
+        <div class="toolbar-inline">
+          <input id="versionSearch" name="version_search" type="search" placeholder="Поиск по имени, пути или составу ассетов…" aria-label="Поиск по сборкам и версиям">
+          <label class="chk" for="onlyWithBg"><input type="checkbox" id="onlyWithBg" name="only_with_bg"> с assets/bg</label>
+          <label class="chk" for="onlyWithItems"><input type="checkbox" id="onlyWithItems" name="only_with_items"> с assets/items</label>
+          <div class="spacer"></div>
+          <span class="pill small" id="gitBadge">git: —</span>
+          <span class="pill small" id="versionsSummary">0 архивов</span>
+        </div>
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Сборка / архив</th>
+                  <th>Источник</th>
+                  <th>Размер</th>
+                  <th>Изменён</th>
+                  <th>Ассеты и бандл</th>
+                  <th>Состав архива</th>
+                  <th>Действия</th>
+                </tr>
+              </thead>
+              <tbody id="versionsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: AI Analysis (agy / Helium Low) -->
+    <section class="tab-panel hidden" id="panel-analysis" role="tabpanel">
+      <div class="split-grid ai-grid">
+        <!-- Left: Controls + History -->
+        <aside class="pane pane-left">
+          <div class="pane-scroll">
+            <div class="card">
+              <div class="card-h">
+                <span>Запуск ИИ-анализа</span>
+                <span class="chip" id="aiModelChip">gemini-helium-low</span>
+              </div>
+              <form id="analyzeForm" class="meta-form">
+                <div class="form-row-2">
+                  <label class="field-col">
+                    <span>Режим анализа</span>
+                    <select id="aiMode" name="mode">
+                      <option value="moderation_audit">Аудит модерации</option>
+                      <option value="release_readiness">Готовность релиза</option>
+                      <option value="appeal_draft">Черновик ответа / апелляции</option>
+                      <option value="custom">Свой запрос</option>
+                    </select>
+                  </label>
+                  <label class="field-col">
+                    <span>Модель</span>
+                    <select id="aiModel" name="model">
+                      <option value="gemini-helium-low">gemini-helium-low</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field-col">
+                  <span>Площадка</span>
+                  <select id="aiPlatform" name="platform_id">
+                    <option value="">Все площадки</option>
+                  </select>
+                </label>
+                <div class="field-col">
+                  <span>Быстрые запросы</span>
+                  <div class="quick-prompts" id="aiQuickPrompts">
+                    <button type="button" class="prompt-chip" data-quick-prompt="gp_risks">Риски отказа GamePush</button>
+                    <button type="button" class="prompt-chip" data-quick-prompt="vk_checklist">Чек-лист перед VK</button>
+                    <button type="button" class="prompt-chip" data-quick-prompt="support_followup">Письмо-напоминание в поддержку</button>
+                  </div>
+                </div>
+                <label class="field-col">
+                  <span>Дополнительный запрос (опционально)</span>
+                  <textarea id="aiPrompt" name="custom_prompt" rows="4" placeholder="Например: сформулируй короткий ответ модератору GamePush о том, что мы убрали дублирующую рекламу и загрузили v14…"></textarea>
+                </label>
+                <div class="form-actions">
+                  <button class="btn primary" type="submit" id="btnRunAnalyze">✦ Запустить анализ</button>
+                  <span class="status small" id="aiTimer"></span>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <span>История анализов</span>
+                <span class="muted small" id="historyCount">0</span>
+              </div>
+              <div id="analysisHistory" class="history-list"></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right: Selected Analysis Result -->
+        <div class="pane pane-right">
+          <div class="pane-scroll" id="analysisDetail">
+            <div class="empty">Выберите анализ из истории или запустите новый на <b>gemini-helium-low</b>.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Toast notifications -->
+<div id="toastWrap" class="toast-wrap" aria-live="polite" aria-atomic="true"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

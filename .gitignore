@@ -3,6 +3,9 @@ dist/
 dist.zip
 upload-v14/
 .taste-skill/
+tracker/.agy_work/
+__pycache__/
+*.pyc
 *.log
 .DS_Store
 Thumbs.db

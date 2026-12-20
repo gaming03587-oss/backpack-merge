@@ -1,18 +1,20 @@
 import { getEnemyStats, getPlayerMaxHp } from '../config/balance';
-import { isWeapon } from '../config/items';
+import { getHeroClass } from '../config/heroes';
+import { ITEMS, isArmor, isHeal, isWeapon } from '../config/items';
 import { aggregateModifiers, type AggregatedModifiers } from '../config/modifiers';
 import type {
   ActiveTrigger,
   BattleEntity,
   BattleEvent,
   BattleOutcome,
+  HeroClassId,
   MetaState,
   RunState,
 } from '../types';
 import { compilePlayerTriggers } from './grid';
 
 export const FIXED_DT = 0.05; // 20 тиков/сек
-const FATIGUE_START_SECONDS = 30;
+export const FATIGUE_START_SECONDS = 22;
 const EPS = 1e-9;
 
 /** Детерминированный PRNG mulberry32 */
@@ -28,6 +30,10 @@ function createMulberry32(seed: number): () => number {
 
 function hashRunSeed(run: RunState): number {
   let h = (run.wave * 2654435761) >>> 0;
+  const heroId = getHeroClass(run.heroClass).id;
+  for (let i = 0; i < heroId.length; i++) {
+    h = Math.imul(h ^ heroId.charCodeAt(i), 16777619) >>> 0;
+  }
   const sorted = [...run.items].sort((a, b) =>
     a.row !== b.row ? a.row - b.row : a.col - b.col,
   );
@@ -43,6 +49,7 @@ function hashRunSeed(run: RunState): number {
 
 export interface BattleSimulation {
   wave: number;
+  heroClass: HeroClassId;
   enemyName: string;
   isBoss: boolean;
   player: BattleEntity;
@@ -54,6 +61,7 @@ export interface BattleSimulation {
   events: BattleEvent[];
   rng: () => number;
   mods: AggregatedModifiers;
+  itemThornsPct: number;
 }
 
 export function createBattleSimulation(
@@ -62,7 +70,8 @@ export function createBattleSimulation(
   godMode = false,
 ): BattleSimulation {
   const mods = aggregateModifiers(run.modifiers);
-  const baseMaxHp = getPlayerMaxHp(meta, run.wave, run.modifiers);
+  const hero = getHeroClass(run.heroClass);
+  const baseMaxHp = getPlayerMaxHp(meta, run.wave, run.modifiers, hero.id);
   const playerMaxHp = godMode ? 999999 : baseMaxHp;
   const enemyStats = getEnemyStats(run.wave);
 
@@ -72,41 +81,49 @@ export function createBattleSimulation(
     meta,
     run.wave,
     run.modifiers,
+    hero.id,
   );
   if (godMode) {
     for (const trig of playerTriggers) {
       trig.power = Math.max(100, trig.power * 20);
     }
   }
-  let shieldArmor = 0;
+  let itemArmor = 0;
+  let itemArmorSource: ActiveTrigger['defId'] | undefined;
+  let multipleArmorSources = false;
+  let itemThornsPct = 0;
   const initialEvents: BattleEvent[] = [];
   for (const trig of playerTriggers) {
-    if (trig.defId === 'shield') {
-      shieldArmor += trig.power;
+    const def = ITEMS[trig.defId];
+    if (isArmor(trig.defId)) {
+      itemArmor += trig.power;
+      if (!itemArmorSource) itemArmorSource = trig.defId;
+      else if (itemArmorSource !== trig.defId) multipleArmorSources = true;
+    }
+    if (def.thornsPct) {
+      itemThornsPct += def.thornsPct;
     }
   }
-  if (shieldArmor > 0) {
+  if (itemArmor > 0) {
     initialEvents.push({
       type: 'armor',
       target: 'player',
-      amount: shieldArmor,
-      sourceDefId: 'shield',
+      amount: itemArmor,
+      ...(itemArmorSource && !multipleArmorSources ? { sourceDefId: itemArmorSource } : {}),
     });
   }
-  let modArmor = 0;
-  if (mods.startArmorHpPct > 0) {
-    modArmor = Math.round(baseMaxHp * mods.startArmorHpPct);
-    if (modArmor > 0) {
-      initialEvents.push({
-        type: 'armor',
-        target: 'player',
-        amount: modArmor,
-      });
-    }
+  const passiveArmor =
+    hero.startArmor + (mods.startArmorHpPct > 0 ? Math.round(baseMaxHp * mods.startArmorHpPct) : 0);
+  if (passiveArmor > 0) {
+    initialEvents.push({
+      type: 'armor',
+      target: 'player',
+      amount: passiveArmor,
+    });
   }
-  const initialArmor = shieldArmor + modArmor;
+  const initialArmor = itemArmor + passiveArmor;
 
-  const startPoison = mods.startEnemyPoison;
+  const startPoison = mods.startEnemyPoison + hero.startEnemyPoison;
   if (startPoison > 0) {
     initialEvents.push({
       type: 'poison_apply',
@@ -134,17 +151,25 @@ export function createBattleSimulation(
     critMult: 1,
   };
 
+  // Боссы и бронированные враги (волны >= 5) начинают бой со стартовой бронёй — делает пробитие брони (fire_orb / flame_blade) реально полезным
+  const enemyStartArmor = enemyStats.isBoss
+    ? Math.round(enemyStats.maxHp * 0.14)
+    : run.wave >= 6 && run.wave % 2 === 0
+      ? Math.round(enemyStats.maxHp * 0.08)
+      : 0;
+
   const enemy: BattleEntity = {
     isPlayer: false,
     maxHp: enemyStats.maxHp,
     hp: enemyStats.maxHp,
-    armor: 0,
+    armor: enemyStartArmor,
     poisonStacks: startPoison,
     triggers: [enemyTrigger],
   };
 
   return {
     wave: run.wave,
+    heroClass: hero.id,
     enemyName: enemyStats.name,
     isBoss: enemyStats.isBoss,
     player,
@@ -156,6 +181,7 @@ export function createBattleSimulation(
     events: initialEvents,
     rng: createMulberry32(hashRunSeed(run)),
     mods,
+    itemThornsPct,
   };
 }
 
@@ -163,6 +189,7 @@ interface PendingDamage {
   rawDmg: number;
   isCrit: boolean;
   sourceDefId: ActiveTrigger['defId'];
+  pure?: boolean;
 }
 
 export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): BattleEvent[] {
@@ -206,14 +233,28 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
   const playerHits: PendingDamage[] = [];
   const enemyHits: PendingDamage[] = [];
   let playerArmorGain = 0;
-  let potionHealGain = 0;
-  let modHealGain = 0;
+  let armorSourceDefId: ActiveTrigger['defId'] | undefined;
+  let multipleArmorSources = false;
+  let itemHealGain = 0;
+  let healSourceDefId: ActiveTrigger['defId'] | undefined;
+  let multipleHealSources = false;
+  let otherHealGain = 0;
 
   for (const trig of readyPlayer) {
+    const def = ITEMS[trig.defId];
     if (isWeapon(trig.defId)) {
       const isCrit = trig.critChance > 0 && sim.rng() < trig.critChance;
       const rawDmg = Math.round(trig.power * (isCrit ? trig.critMult : 1));
       playerHits.push({ rawDmg, isCrit, sourceDefId: trig.defId });
+      if (trig.bonusPoison && trig.bonusPoison > 0) {
+        sim.enemy.poisonStacks += trig.bonusPoison;
+        tickEvents.push({
+          type: 'poison_apply',
+          target: 'enemy',
+          amount: trig.bonusPoison,
+          sourceDefId: trig.defId,
+        });
+      }
     } else if (trig.defId === 'poison_staff') {
       sim.enemy.poisonStacks += trig.power;
       tickEvents.push({
@@ -222,10 +263,18 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
         amount: trig.power,
         sourceDefId: trig.defId,
       });
-    } else if (trig.defId === 'shield') {
+    } else if (isArmor(trig.defId)) {
       playerArmorGain += trig.power;
-    } else if (trig.defId === 'potion') {
-      potionHealGain += trig.power;
+      if (!armorSourceDefId) armorSourceDefId = trig.defId;
+      else if (armorSourceDefId !== trig.defId) multipleArmorSources = true;
+    } else if (isHeal(trig.defId)) {
+      itemHealGain += trig.power;
+      if (!healSourceDefId) healSourceDefId = trig.defId;
+      else if (healSourceDefId !== trig.defId) multipleHealSources = true;
+      if (def.drainRatio && def.drainRatio > 0) {
+        const drainDmg = Math.max(2, Math.round(trig.power * def.drainRatio));
+        playerHits.push({ rawDmg: drainDmg, isCrit: false, sourceDefId: trig.defId, pure: true });
+      }
     }
   }
 
@@ -244,13 +293,20 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
       type: 'armor',
       target: 'player',
       amount: playerArmorGain,
-      sourceDefId: 'shield',
+      ...(armorSourceDefId && !multipleArmorSources ? { sourceDefId: armorSourceDefId } : {}),
     });
   }
 
   for (const hit of playerHits) {
     if (sim.enemy.hp <= 0) break;
-    const absorbed = Math.min(sim.enemy.armor, hit.rawDmg);
+    const def = ITEMS[hit.sourceDefId];
+    const absorbed = hit.pure
+      ? 0
+      : (() => {
+          const pierce = def?.armorPiercePct ?? 0;
+          const blockable = Math.round(hit.rawDmg * (1 - pierce));
+          return Math.min(sim.enemy.armor, blockable);
+        })();
     sim.enemy.armor -= absorbed;
     const hpDmg = hit.rawDmg - absorbed;
     sim.enemy.hp = Math.max(0, sim.enemy.hp - hpDmg);
@@ -261,8 +317,11 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
       absorbed,
       sourceDefId: hit.sourceDefId,
     });
+    if (def?.lifestealPct && hpDmg > 0) {
+      otherHealGain += Math.max(1, Math.round(hpDmg * def.lifestealPct));
+    }
     if (hit.isCrit && sim.mods.critHealHpPct > 0) {
-      modHealGain += Math.max(1, Math.round(sim.player.maxHp * sim.mods.critHealHpPct));
+      otherHealGain += Math.max(1, Math.round(sim.player.maxHp * sim.mods.critHealHpPct));
     }
   }
 
@@ -277,8 +336,9 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
       amount: hit.rawDmg,
       absorbed,
     });
-    if (sim.mods.thornsAtkPct > 0 && sim.enemy.hp > 0 && sim.player.hp > 0) {
-      const thornsDmg = Math.max(4, Math.round(hit.rawDmg * sim.mods.thornsAtkPct));
+    const totalThornsPct = sim.mods.thornsAtkPct + sim.itemThornsPct;
+    if (totalThornsPct > 0 && sim.enemy.hp > 0 && sim.player.hp > 0) {
+      const thornsDmg = Math.max(4, Math.round(hit.rawDmg * totalThornsPct));
       sim.enemy.hp = Math.max(0, sim.enemy.hp - thornsDmg);
       tickEvents.push({
         type: 'damage',
@@ -308,22 +368,22 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
     }
   }
 
-  // === ФАЗА 5: Хил и усталость (после 30.0с) ===
+  // === ФАЗА 5: Хил и усталость (после 22.0с) ===
   if (sim.player.hp > 0) {
-    if (potionHealGain > 0) {
-      const actualHeal = Math.min(sim.player.maxHp - sim.player.hp, potionHealGain);
+    if (itemHealGain > 0) {
+      const actualHeal = Math.min(sim.player.maxHp - sim.player.hp, itemHealGain);
       sim.player.hp += actualHeal;
       if (actualHeal > 0) {
         tickEvents.push({
           type: 'heal',
           target: 'player',
           amount: actualHeal,
-          sourceDefId: 'potion',
+          ...(healSourceDefId && !multipleHealSources ? { sourceDefId: healSourceDefId } : {}),
         });
       }
     }
-    if (modHealGain > 0) {
-      const actualHeal = Math.min(sim.player.maxHp - sim.player.hp, modHealGain);
+    if (otherHealGain > 0) {
+      const actualHeal = Math.min(sim.player.maxHp - sim.player.hp, otherHealGain);
       sim.player.hp += actualHeal;
       if (actualHeal > 0) {
         tickEvents.push({
@@ -340,12 +400,18 @@ export function stepBattle(sim: BattleSimulation, dt: number = FIXED_DT): Battle
     if (sim.player.hp <= 0 || sim.enemy.hp <= 0) break;
     const secAtTick = elapsedSec - (fullSeconds - 1 - s);
     if (secAtTick >= FATIGUE_START_SECONDS) {
-      const fatigueDmg = 2 * (secAtTick - 29);
-      if (fatigueDmg > 0) {
-        sim.player.hp = Math.max(0, sim.player.hp - fatigueDmg);
-        sim.enemy.hp = Math.max(0, sim.enemy.hp - fatigueDmg);
-        tickEvents.push({ type: 'fatigue', target: 'player', amount: fatigueDmg });
-        tickEvents.push({ type: 'fatigue', target: 'enemy', amount: fatigueDmg });
+      const secInFatigue = secAtTick - FATIGUE_START_SECONDS + 1;
+      const flatDmg = 4 * secInFatigue + Math.round(0.8 * secInFatigue * secInFatigue);
+      const pct = 0.04 * secInFatigue;
+      const playerFatigue = Math.max(flatDmg, Math.round(sim.player.maxHp * pct));
+      const enemyFatigue = Math.max(flatDmg, Math.round(sim.enemy.maxHp * pct));
+      if (playerFatigue > 0) {
+        sim.player.hp = Math.max(0, sim.player.hp - playerFatigue);
+        tickEvents.push({ type: 'fatigue', target: 'player', amount: playerFatigue });
+      }
+      if (enemyFatigue > 0) {
+        sim.enemy.hp = Math.max(0, sim.enemy.hp - enemyFatigue);
+        tickEvents.push({ type: 'fatigue', target: 'enemy', amount: enemyFatigue });
       }
     }
   }

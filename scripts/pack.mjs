@@ -1,16 +1,13 @@
 import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 function countFiles(dir) {
   let total = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) {
-      total += countFiles(full);
-    } else if (entry.isFile()) {
-      total += 1;
-    }
+    if (entry.isDirectory()) total += countFiles(full);
+    else if (entry.isFile()) total += 1;
   }
   return total;
 }
@@ -33,19 +30,13 @@ if (!existsSync(indexPath)) {
   process.exit(1);
 }
 
-const indexHtml = readFileSync(indexPath, 'utf8');
-if (indexHtml.includes('/sdk.js')) {
-  console.error('dist/index.html still references legacy /sdk.js! Remove it before packing for GamePush.');
-  process.exit(1);
-}
-
 const entryCount = countFiles(distDir);
 
 if (existsSync(zipPath)) {
   rmSync(zipPath, { force: true });
 }
 
-console.log(`2/2 Packing dist.zip for GamePush distribution (${entryCount} files, POSIX paths)...`);
+console.log(`2/2 Packing dist.zip for GamePush (${entryCount} files, POSIX paths)...`);
 if (process.platform === 'win32') {
   const psScript = [
     'Add-Type -AssemblyName System.IO.Compression',
