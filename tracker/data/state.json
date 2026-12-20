@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-21T00:00:16+03:00",
+  "updated_at": "2026-12-21T00:23:30+03:00",
   "project": {
     "name": "Backpack Merge",
     "titles": {
@@ -57,37 +57,37 @@
       "panel_url": "https://gamepush.com/panel/projects/35502/distribution/",
       "uploaded_version": "v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip)",
       "notes": "Разработчик: Oakward Games, возраст: 6+. Дистрибуция отклонена («не соответствует минимальному качеству»), отправлена апелляция на official@gamepush.com (v4) + follow-up (draft v5). В Public Zone: 3/3 категорий, 3/10 тегов, 10/10 ключевых слов. Каналы дистрибуции не активны.",
-      "last_checked": "2026-12-20T23:10:24+03:00",
+      "last_checked": "2026-12-21T00:07:18+03:00",
       "http_status": 200,
       "last_check": {
-        "checked_at": "2026-12-20T23:10:24+03:00",
+        "checked_at": "2026-12-21T00:07:18+03:00",
         "urls": {
-          "draft_url": {
-            "url": "https://s3.eponesh.com/games/draft/35502/v5/",
-            "ok": true,
-            "status": 200,
-            "final_url": "https://s3.eponesh.com/games/draft/35502/v5/",
-            "error": "",
-            "latency_ms": 50,
-            "checked_at": "2026-12-20T23:10:20+03:00"
-          },
-          "panel_url": {
-            "url": "https://gamepush.com/panel/projects/35502/hosting/",
-            "ok": true,
-            "status": 200,
-            "final_url": "https://gamepush.com/panel/projects/35502/hosting/",
-            "error": "",
-            "latency_ms": 262,
-            "checked_at": "2026-12-20T23:10:20+03:00"
-          },
           "url": {
             "url": "https://s3.eponesh.com/games/35502/v4/",
             "ok": true,
             "status": 200,
             "final_url": "https://s3.eponesh.com/games/35502/v4/",
             "error": "",
-            "latency_ms": 350,
-            "checked_at": "2026-12-20T23:10:20+03:00"
+            "latency_ms": 271,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          },
+          "panel_url": {
+            "url": "https://gamepush.com/panel/projects/35502/distribution/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://gamepush.com/panel/projects/35502/distribution/",
+            "error": "",
+            "latency_ms": 449,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          },
+          "draft_url": {
+            "url": "https://s3.eponesh.com/games/draft/35502/v5/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://s3.eponesh.com/games/draft/35502/v5/",
+            "error": "",
+            "latency_ms": 554,
+            "checked_at": "2026-12-21T00:07:16+03:00"
           }
         }
       },
@@ -189,9 +189,40 @@
       "panel_url": "https://itch.io/game/edit/5673861",
       "uploaded_version": "dist.zip v15 (788 KB, upload ID 21680581, 20.12.2026)",
       "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280x720 (Mobile friendly + Fullscreen). Обновлено до v15 (dist.zip, upload ID 21680581), старый v14 удалён; на live проверены все 5 фонов (200 OK, 0 ошибок). Описание EN, How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280x720 заполнены. Осталось на усмотрение автора: настройка AI generation disclosure и цены ( or donate работает).",
-      "last_checked": "",
-      "http_status": null,
-      "last_check": {},
+      "last_checked": "2026-12-21T00:07:18+03:00",
+      "http_status": 200,
+      "last_check": {
+        "checked_at": "2026-12-21T00:07:18+03:00",
+        "urls": {
+          "url": {
+            "url": "https://gaming03587-oss.itch.io/backpack-merge",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://gaming03587-oss.itch.io/backpack-merge",
+            "error": "",
+            "latency_ms": 1084,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          },
+          "draft_url": {
+            "url": "https://itch.io/game/summary/5673861",
+            "ok": false,
+            "status": 403,
+            "final_url": "https://itch.io/game/summary/5673861",
+            "error": "HTTP 403: Forbidden",
+            "latency_ms": 1989,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          },
+          "panel_url": {
+            "url": "https://itch.io/game/edit/5673861",
+            "ok": false,
+            "status": 403,
+            "final_url": "https://itch.io/game/edit/5673861",
+            "error": "HTTP 403: Forbidden",
+            "latency_ms": 2324,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          }
+        }
+      },
       "checklist": [
         {
           "id": "itch-zip",
@@ -282,9 +313,40 @@
       "panel_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
       "uploaded_version": "v15 via GitHub Pages (commit 76439ac, Run #3)",
       "notes": "Company: Oakward Games. Доступность: Включено (непроверенное, по ссылке). Статус проверки ВК: Mobile=Проверка, m.web=Проверка, Web=-. ОК: не подано. ВАЖНО: iframe указывает на GitHub Pages ветки main (без фонов/классов из v14/v15) — нужно проверить, что именно видят модераторы!",
-      "last_checked": "",
-      "http_status": null,
-      "last_check": {},
+      "last_checked": "2026-12-21T00:07:18+03:00",
+      "http_status": 418,
+      "last_check": {
+        "checked_at": "2026-12-21T00:07:18+03:00",
+        "urls": {
+          "url": {
+            "url": "https://vk.com/app54980034",
+            "ok": false,
+            "status": 418,
+            "final_url": "https://vk.com/app54980034",
+            "error": "HTTP 418: ",
+            "latency_ms": 121,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          },
+          "panel_url": {
+            "url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
+            "ok": false,
+            "status": 418,
+            "final_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
+            "error": "HTTP 418: ",
+            "latency_ms": 71,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          },
+          "draft_url": {
+            "url": "https://gaming03587-oss.github.io/backpack-merge/",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://gaming03587-oss.github.io/backpack-merge/",
+            "error": "",
+            "latency_ms": 425,
+            "checked_at": "2026-12-21T00:07:16+03:00"
+          }
+        }
+      },
       "checklist": [
         {
           "id": "vk-appid",
@@ -407,9 +469,40 @@
       "panel_url": "https://games.yandex.ru/console/games/675363#draft",
       "uploaded_version": "dist.zip v15 (версия 0.15, archive 15510299)",
       "notes": "Организация mmm0101 (Одобрена). Черновик v0.15 (dist.zip, archive ID 15510299) заполнен на 100% (RU 12/12, EN 12/12): иконка, обложка, десктопные и 4 мобильных скриншота 1080x1920, горизонтальное, вертикальное и рекламные видео. Проверено на live draft (?draft=true): v15 + 5 фонов 200 OK, GamePush (x-platform: YANDEX) 200 OK, 0 JS-ошибок. Блокер отправки: Яндекс временно приостановил модерацию новых игр и регистрацию ЕЛС.",
-      "last_checked": "",
-      "http_status": null,
-      "last_check": {},
+      "last_checked": "2026-12-21T00:07:18+03:00",
+      "http_status": 200,
+      "last_check": {
+        "checked_at": "2026-12-21T00:07:18+03:00",
+        "urls": {
+          "url": {
+            "url": "https://yandex.ru/games/app/675363?draft=true",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://yandex.ru/games/app/675363?draft=true",
+            "error": "",
+            "latency_ms": 113,
+            "checked_at": "2026-12-21T00:07:17+03:00"
+          },
+          "draft_url": {
+            "url": "https://yandex.ru/games/app/675363?draft=true&debug-mode=16",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://yandex.ru/games/app/675363?draft=true&debug-mode=16",
+            "error": "",
+            "latency_ms": 122,
+            "checked_at": "2026-12-21T00:07:17+03:00"
+          },
+          "panel_url": {
+            "url": "https://games.yandex.ru/console/games/675363#draft",
+            "ok": true,
+            "status": 200,
+            "final_url": "https://games.yandex.ru/console/games/675363#draft",
+            "error": "",
+            "latency_ms": 65,
+            "checked_at": "2026-12-21T00:07:17+03:00"
+          }
+        }
+      },
       "checklist": [
         {
           "id": "ya-appid",
@@ -466,9 +559,115 @@
           "source": "manual"
         }
       ]
+    },
+    {
+      "id": "crazygames",
+      "name": "CrazyGames",
+      "short_name": "CG",
+      "project_id": "258783",
+      "status": "in_review",
+      "moderation_status": "in_review",
+      "url": "https://www.crazygames.com/preview/71b1934c-9b24-4196-9ff9-1009951512be?gameBuildId=191d932b-38c0-4b4d-9845-a00037923f17&qaTool=true&role=developer",
+      "draft_url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
+      "panel_url": "https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be",
+      "uploaded_version": "v16 Build #2 (191d932b, 1 MB, 20.12.2026)",
+      "notes": "Аккаунт: mmm_company, Game ID: 258783, поток: Basic Launch. Отправлено на модерацию 20.12.2026 (AWAITING REVIEW) до праздничной паузы 21 дек – 10 янв. QA автопроверки зелёные (<50 MB, gameplayStart(), Mute audio support, LocalStorage APS, 0 QA warnings). ВАЖНО: в GamePush (35502) реклама для CrazyGames временно отключена на время Basic Launch — вернуть галочки после перехода на Full Launch.",
+      "last_checked": "",
+      "http_status": null,
+      "last_check": {},
+      "checklist": [
+        {
+          "id": "cg-build",
+          "label": "Распакованный билд v16 (dist/) загружен + LocalStorage APS + Mute SDK",
+          "done": true,
+          "category": "build"
+        },
+        {
+          "id": "cg-qa",
+          "label": "QA-превью и чеклист Basic Launch пройдены (gameplayStart, 0 warnings)",
+          "done": true,
+          "category": "qa"
+        },
+        {
+          "id": "cg-assets",
+          "label": "Обложки (16:9, 2:3, 800x800) и видео (16:9 + 1080x1620 2:3) загружены",
+          "done": true,
+          "category": "assets"
+        },
+        {
+          "id": "cg-submit",
+          "label": "Отправлено на модерацию Basic Launch (AWAITING REVIEW)",
+          "done": true,
+          "category": "moderation"
+        },
+        {
+          "id": "cg-full-launch-ads",
+          "label": "После одобрения Basic Launch: включить рекламу CrazyGames обратно в GamePush",
+          "done": false,
+          "category": "monetization"
+        }
+      ],
+      "moderation_events": [
+        {
+          "id": "cg-evt-submit",
+          "date": "2026-12-21T00:23:30+03:00",
+          "type": "submission",
+          "title": "Отправлено на модерацию CrazyGames (Basic Launch)",
+          "body": "Game ID 258783, Build #2 v16 (191d932b-38c0-4b4d-9845-a00037923f17). Статус: AWAITING REVIEW. Все 3 обложки, оба видео, Description/Controls и QA пройдены без предупреждений. Реклама CrazyGames в GamePush временно отключена на время Basic Launch.",
+          "source": "manual"
+        }
+      ]
     }
   ],
   "versions": [
+    {
+      "id": "repo_dist:dist.zip",
+      "source": "repo_dist",
+      "source_label": "backpack-merge",
+      "name": "dist.zip",
+      "path": "C:\\Users\\dcp\\backpack-merge\\dist.zip",
+      "size_bytes": 807912,
+      "modified_at": "2026-12-21T00:05:27+03:00",
+      "has_index_html": true,
+      "bg_assets": [
+        "citadel.jpg",
+        "crypt.jpg",
+        "forest.jpg",
+        "menu_cover.jpg",
+        "tavern.jpg"
+      ],
+      "item_assets": [],
+      "js_files": [
+        {
+          "name": "index-BNwzq1Xr.js",
+          "size": 233071
+        }
+      ],
+      "css_files": [
+        {
+          "name": "index-B8A2JRMD.css",
+          "size": 49214
+        }
+      ],
+      "total_js_bytes": 233071,
+      "total_css_bytes": 49214,
+      "files": [
+        "index.html",
+        "assets/index-B8A2JRMD.css",
+        "assets/index-BNwzq1Xr.js",
+        "assets/bg/citadel.jpg",
+        "assets/bg/crypt.jpg",
+        "assets/bg/forest.jpg",
+        "assets/bg/menu_cover.jpg",
+        "assets/bg/tavern.jpg"
+      ],
+      "file_count": 8,
+      "error": "",
+      "modified": "2026-12-21T00:05:27+03:00",
+      "has_bg": true,
+      "has_items": false,
+      "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
+    },
     {
       "id": "gp_repo_dist:dist.zip",
       "source": "gp_repo_dist",
@@ -516,43 +715,6 @@
       "has_bg": true,
       "has_items": false,
       "asset_summary": "8 файлов, фоны: 5, JS: 1, CSS: 1"
-    },
-    {
-      "id": "repo_dist:dist.zip",
-      "source": "repo_dist",
-      "source_label": "backpack-merge",
-      "name": "dist.zip",
-      "path": "C:\\Users\\dcp\\backpack-merge\\dist.zip",
-      "size_bytes": 56516,
-      "modified_at": "2026-12-20T00:19:45+03:00",
-      "has_index_html": true,
-      "bg_assets": [],
-      "item_assets": [],
-      "js_files": [
-        {
-          "name": "index-CPJBuhsk.js",
-          "size": 152911
-        }
-      ],
-      "css_files": [
-        {
-          "name": "index-DQMIuz1O.css",
-          "size": 31253
-        }
-      ],
-      "total_js_bytes": 152911,
-      "total_css_bytes": 31253,
-      "files": [
-        "index.html",
-        "assets/index-CPJBuhsk.js",
-        "assets/index-DQMIuz1O.css"
-      ],
-      "file_count": 3,
-      "error": "",
-      "modified": "2026-12-20T00:19:45+03:00",
-      "has_bg": false,
-      "has_items": false,
-      "asset_summary": "3 файлов, JS: 1, CSS: 1"
     },
     {
       "id": "desktop_bpm_v:backpack-merge-gp-v14.zip",
@@ -1034,17 +1196,13 @@
     }
   ],
   "git_info": {
-    "checked_at": "2026-12-20T23:32:08+03:00",
+    "checked_at": "2026-12-21T00:07:19+03:00",
     "repo": "C:\\Users\\dcp\\backpack-merge",
     "branch": "main",
-    "last_commit": "76439ac feat: sync backpack-merge-gp v15 with backgrounds, classes, crafting, and GitHub Pages paths (2026-12-20 23:26:26 +0300)",
-    "dirty_count": 5,
+    "last_commit": "3f129cd feat: add GamePush funnel analytics, fix tutorial completion, and upgrade first-60s FTUE (v16) (2026-12-21 00:05:35 +0300)",
+    "dirty_count": 1,
     "changed_files": [
-      "M CONTEXT.md",
-      " M tracker/data/state.json",
-      "?? store-assets/favicon-32x32.png",
-      "?? store-assets/icon-576x576.png",
-      "?? store-assets/vk/"
+      "M CONTEXT.md"
     ],
     "gp_repo": "C:\\Users\\dcp\\backpack-merge-gp",
     "gp_last_commit": "1e8014a feat: audited, fixed, and polished backpack-merge-gp v15 for GamePush (2026-12-20 00:29:46 +0300)"

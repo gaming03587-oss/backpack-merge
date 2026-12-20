@@ -138,22 +138,23 @@
 <!-- TRACKER_SYNC_START -->
 ## Снимок трекера (автосинхронизация)
 
-- **Синхронизировано:** `2026-12-21T00:00:16+03:00`
-- **Последняя проверка URL:** `2026-12-20T23:10:24+03:00`
+- **Синхронизировано:** `2026-12-21T00:23:30+03:00`
+- **Последняя проверка URL:** `2026-12-21T00:07:18+03:00`
 
 | Площадка | Статус | Модерация | Чек-лист | Версия | HTTP |
 | --- | --- | --- | --- | --- | --- |
 | GamePush | `rejected` | `rejected` | 6/7 | v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip) | 200 |
-| itch.io | `published` | `published` | 7/7 | dist.zip v15 (788 KB, upload ID 21680581, 20.12.2026) | — |
-| VK Games | `in_review` | `in_review` | 6/7 | v15 via GitHub Pages (commit 76439ac, Run #3) | — |
-| Яндекс Игры | `draft` | `not_submitted` | 3/4 | dist.zip v15 (версия 0.15, archive 15510299) | — |
+| itch.io | `published` | `published` | 7/7 | dist.zip v15 (788 KB, upload ID 21680581, 20.12.2026) | 200 |
+| VK Games | `in_review` | `in_review` | 6/7 | v15 via GitHub Pages (commit 76439ac, Run #3) | 418 |
+| Яндекс Игры | `draft` | `not_submitted` | 3/4 | dist.zip v15 (версия 0.15, archive 15510299) | 200 |
+| CrazyGames | `in_review` | `in_review` | 4/5 | v16 Build #2 (191d932b, 1 MB, 20.12.2026) | — |
 
 **Последние сборки:**
 
 | Архив | Источник | Размер | JS / CSS | Дата |
 | --- | --- | ---: | ---: | --- |
+| `dist.zip` | backpack-merge | 789.0 KB | 227.6 / 48.1 KB | `2026-12-21T00:05:27+03:00` |
 | `dist.zip` | backpack-merge-gp | 787.6 KB | 223.9 / 47.0 KB | `2026-12-20T00:27:23+03:00` |
-| `dist.zip` | backpack-merge | 55.2 KB | 149.3 / 30.5 KB | `2026-12-20T00:19:45+03:00` |
 | `backpack-merge-gp-v14.zip` | Desktop/bpm_v | 780.8 KB | 206.7 / 42.7 KB | `2026-12-19T21:57:18+03:00` |
 | `backpack-merge-gp-v14.zip` | upload-v14 | 780.8 KB | 206.7 / 42.7 KB | `2026-12-19T21:57:18+03:00` |
 | `backpack-merge-gp-v13.zip` | Desktop/bpm_v | 780.7 KB | 206.4 / 42.7 KB | `2026-12-19T21:08:55+03:00` |
