@@ -1,144 +1,117 @@
 # CONTEXT.md — Backpack Merge (единый источник правды)
 
-> **Обновлено:** 2026-12-20  
-> **Назначение:** компактная кросс-сессионная сводка по проекту, сборкам, модерации и инструментам. Не храните здесь приватные токены/ключи.
+> **Обновлено:** 2026-12-21  
+> **Назначение:** компактная кросс-сессионная сводка по проекту, сборкам, модерации, ассетам и инструментам. Не храните здесь приватные токены/ключи.
 
 ---
 
-## 1. TL;DR / Текущий статус
+## 1. TL;DR / Текущий статус (на 2026-12-21)
 
-- **Игра:** *Backpack Merge: Рюкзак Героя* / *Hero's Pack* / *Kahramanın Çantası* — тактический рогалик-автобаттлер про организацию рюкзака и слияние предметов (RU/EN/TR).
-- **GamePush (`projectId=35502`):** дистрибуция отклонена (`rejected` — «не соответствует минимальному качеству»), отправлена апелляция на `official@gamepush.com` от **2026-12-19 13:51 (-0600)** по `v4` и follow-up от **2026-12-19 15:47 (-0600)** по черновику `v5` (загружен 20.12.2026 00:46 из `backpack-merge-gp-v14.zip`). Ответа на **2026-12-20** нет.
-- **Локальные сборки:** актуальный архив в `upload-v14/` — `backpack-merge-gp-v14.zip` (799 521 B). Более свежая ветка **v15** собрана в отдельном репозитории `C:\Users\dcp\backpack-merge-gp` (`dist.zip`, 806 551 B, 2026-12-20 00:27).
-- **itch.io (`ID 5673861`):** опубликовано (`Public / Released`, `https://gaming03587-oss.itch.io/backpack-merge`, загружен `backpack-merge-gp-v14.zip`, 781 KB, 20.12.2026 01:20). Нужно дозаполнить витрину (описание, жанр/теги, скриншоты 0/4, AI disclosure).
-- **VK Games (`App ID 54980034`):** на модерации (`in_review`, `https://vk.com/app54980034`, подано 20.12.2026 01:50). **Внимание:** iframe указывает на GitHub Pages ветки `main` (`https://gaming03587-oss.github.io/backpack-merge/`), где нет фонов/классов из v14/v15.
-- **Трекер:** локальная утилита в `tracker/` (`http://127.0.0.1:8780`, запуск `tracker/run.bat`, AI-помощник через `agy` модель `gemini-helium-low`).
+- **Игра:** *Backpack Merge: Рюкзак Героя* / *Hero's Pack* / *Kahramanın Çantası* — тактический рогалик-автобаттлер про организацию рюкзака и слияние предметов (RU/EN/TR, Vite + TypeScript + DOM/CSS Grid + Canvas 2D + GamePush SDK).
+- **Актуальная версия кода и билда:** **v16** (`C:\Users\dcp\backpack-merge`, ветка `main`, коммит `3f129cd` + ассеты/трекер). Включает Tetris-сетку, 16 предметов, 4 легендарных рецепта крафта, 3 класса героев, 5 фонов `assets/bg/*.jpg`, IAP-магазин, воронку аналитики `GamePush Analytics`, фикс завершения туториала, гарантированный первый мерж на 1-й волне, контекстную FTUE-подсказку и pop-анимации мержа/крафта.
+- **Все 5 площадок синхронизированы на единой универсальной сборке v16 (`dist.zip`):**
+  1. **VK Games (`App ID 54980034`):** **на модерации** (`in_review`, Mobile + m.web). Хостинг на GitHub Pages (`https://gaming03587-oss.github.io/backpack-merge/`) — автодеплой v16, GamePush VK (`x-platform: VK`) и 4 IAP-товара настроены.
+  2. **CrazyGames (`Game ID 258783`):** **на модерации** (`AWAITING REVIEW`, поток *Basic Launch*, подано 20.12.2026 до праздничной паузы 21 дек – 10 янв). QA пройдено (0 предупреждений). **Важно:** реклама CrazyGames в GamePush временно отключена на время Basic Launch — вернуть галочки при переходе на Full Launch.
+  3. **itch.io (`ID 5673861`):** **опубликована** (`Public / Released`, `v16`, upload ID `21682011`), витрина полностью оформлена (EN описание, How to Play, жанр Strategy, 7 тегов, 4 скриншота `1280×720`).
+  4. **Яндекс Игры (`App ID 675363`):** **черновик 100%** (`0.16`, archive ID `15511115`, RU 12/12, EN 12/12, 0 предупреждений). Блокер отправки: Яндекс временно приостановил модерацию новых игр и регистрацию ЕЛС.
+  5. **GamePush (`Project ID 35502`):** дистрибуция отклонена, отправлена апелляция + follow-up на `official@gamepush.com` (тред `1a28fdc6df8631b9`), ждём ответа. Черновик обновлён до **`v6`** (`v16`, `https://s3.eponesh.com/games/draft/35502/v6/`), прод `v4` не тронут. В SDK подключены площадки VK, Яндекс и CrazyGames + 4 IAP-продукта.
+- **Трекер:** локальная утилита в `tracker/` (`http://127.0.0.1:8780`, ярлык на рабочем столе `Backpack Merge Tracker.lnk`, AI-анализ через `agy` модель `gemini-helium-low`).
 
 ---
 
 ## 2. Репозитории и Git
 
-| Репозиторий | Назначение | Ветка / коммит | Примечания |
+| Репозиторий | Назначение | Ветка / статус | Примечания |
 | --- | --- | --- | --- |
-| `C:\Users\dcp\backpack-merge` | Основной репо (`origin`: `https://github.com/gaming03587-oss/backpack-merge.git`) | `main` (`2085881 ci: add GitHub Pages deployment workflow`) | `.github/workflows/pages.yml` деплоит `dist` на GitHub Pages. Неотслеживаемые: `store-assets/favicon-32x32.png`, `store-assets/icon-576x576.png`, `store-assets/vk/`. |
-| `C:\Users\dcp\backpack-merge-gp` | Отдельный GP-репо (v14/v15) | `1e8014a feat: audited, fixed, and polished backpack-merge-gp v15 for GamePush` | Содержит классы героев, рецепты крафта, IAP-магазин, раскрашенные фоны, `GAMEPUSH_SETUP.md` и `dist.zip` (v15). |
+| `C:\Users\dcp\backpack-merge` | **Основной и единственный активный репо** (`origin`: `https://github.com/gaming03587-oss/backpack-merge.git`) | `main` (чистое дерево, синхронизирован с `origin/main`) | `.github/workflows/pages.yml` автоматически деплоит `dist/` на GitHub Pages (используется VK iframe). Содержит `tracker/`, `CONTEXT.md`, `store-assets/{vk,yandex,crazygames}/`. |
+| `C:\Users\dcp\backpack-merge-gp` | Архивный GP-репо (источник v14/v15) | `1e8014a` (устарел относительно `backpack-merge` v16) | Вся дальнейшая разработка ведётся строго в `C:\Users\dcp\backpack-merge`. |
 
 ---
 
-## 3. Все сборки и версии на Desktop
+## 3. Ключевые сборки и история версий
 
-Источник архивов: `C:\Users\dcp\Desktop\bpm_v\` (+ `gamepush_assets\` — 14 PNG/MP4 файлов).
-
-| Файл / путь | Размер (байт) | Дата | Содержимое / отличия |
+| Файл / путь | Размер | Дата | Содержимое / отличия |
 | --- | ---: | --- | --- |
-| `bpm_v\dist.zip` | 43 201 | 2026-12-15 17:43 | `index.html`, `assets/index-{Cm-_lq6K.css, D51PlOUv.js}` |
-| `bpm_v\backpack-merge-gp.zip` | 45 572 | 2026-12-17 16:28 | `index.html`, `assets/index-{Ba8n-rxc.js, DWrDt-AO.css}` |
-| `bpm_v\backpack-merge-gp-v9.zip` | 654 386 | 2026-12-18 13:28 | Добавлены `assets/bg/{citadel,crypt,forest,menu_cover}.jpg` |
-| `bpm_v\backpack-merge-gp-v10.zip` | 791 287 | 2026-12-19 20:32 | Добавлен `assets/bg/tavern.jpg` |
-| `bpm_v\backpack-merge-gp-v11.zip` | 871 198 | 2026-12-19 20:43 | Добавлены 12 `assets/items/*.jpg` |
-| `bpm_v\backpack-merge-gp-v12.zip` | 799 343 | 2026-12-19 20:58 | Убраны `assets/items/*.jpg`, оставлены 5 `bg/*.jpg` |
-| `bpm_v\backpack-merge-gp-v13.zip` | 799 435 | 2026-12-19 21:08 | Та же структура ассетов, новый JS-бандл |
-| `bpm_v\backpack-merge-gp-v14.zip` | 799 521 | 2026-12-19 21:57 | `index-Ch3Cmn04.js`, совпадает с `upload-v14\backpack-merge-gp-v14.zip` |
-| `upload-v14\backpack-merge-gp-v14.zip` | 799 521 | 2026-12-19 | Вместе с 4 скриншотами `1280x720` и `unpacked/` |
-| `C:\Users\dcp\backpack-merge-gp\dist.zip` | 806 551 | 2026-12-20 00:27 | Актуальный билд **v15** (после аудита и фиксов) |
+| `C:\Users\dcp\backpack-merge\dist.zip` | ~789 KB | 2026-12-21 | **Актуальный универсальный билд v16** (`index-BNwzq1Xr.js`, `index-B8A2JRMD.css`, 5 фонов `assets/bg/*.jpg`, аналитика + FTUE + фикс туториала). Залит на все 5 площадок. |
+| `C:\Users\dcp\backpack-merge-gp\dist.zip` | 787.6 KB | 2026-12-20 | Архивный билд v15 (до v16 аналитики и FTUE). |
+| `Desktop\bpm_v\backpack-merge-gp-v14.zip` | 780.8 KB | 2026-12-19 | `index-Ch3Cmn04.js`, был залит как GamePush `v5 draft`. |
+| `Desktop\bpm_v\backpack-merge-gp-v9..v13.zip` | 654–871 KB | 2026-12-18–19 | Исторические итерации фонов и UI. |
 
 ---
 
-## 4. Матрица платформ
+## 4. Матрица платформ (5 площадок)
 
-### GamePush
-- **Project ID:** `35502` (`publicToken` встроен в `index.html`, строка 99 — не копировать сюда).
-- **Разработчик / возраст:** Oakward Games, 6+. В Public Zone: 3/3 категорий, 3/10 тегов, 10/10 ключевых слов. Каналы дистрибуции не активны.
-- **Статус:** `rejected` (дистрибуция отклонена, ожидается ответ на апелляцию).
-- **Панель:** `https://gamepush.com/panel/projects/35502/distribution/`
-- **Загрузчик SDK:** 4 хоста (`gs.eponesh.com`, `s3.gamepush.com`, `s3-eu.gamepush.com`, `gamepush.com`).
-- **Названия:** `Backpack Merge: Рюкзак Героя` / `Hero's Pack` / `Kahramanın Çantası`.
-- **URL сборок:**
-  - `v4`: `https://s3.eponesh.com/games/35502/v4/`
-  - `v5` (draft, загружен 20.12.2026 00:46 из `backpack-merge-gp-v14.zip`): `https://s3.eponesh.com/games/draft/35502/v5/`
-- **Хронология модерации** (`mdub03587@gmail.com` → `official@gamepush.com`, тред `1a28fdc6df8631b9`):
-  - **2026-12-18:** дистрибуция отклонена: «Игра не подходит для дистрибуции: на данный момент игра не соответствует минимальному качеству, которое мы ожидаем от проектов по распространению; предложено публиковать самостоятельно через единый SDK.»
-  - **2026-12-19 13:51 (-0600, msg `1a28fdc6df8631b9`):** отправлена апелляция по `v4` — отмечены Tetris-сетка рюкзака (`1x1`, `1x2`, `2x1`, `2x2`), 16 предметов + 4 легендарных рецепта крафта, 3 класса героев (Рыцарь, Разбойник, Алхимик), раскрашенный фон Таверны, биомные враги, ребаланс волн 1–20+.
-  - **2026-12-19 15:47 (-0600, msg `1a290462d03d631d`):** отправлен follow-up с указанием на черновик `v5`.
-  - **2026-12-20:** ответа от `official@gamepush.com` пока нет.
-- **Интеграции SDK:**
-  - Облачное сохранение: ключ `save` (`gp.player.get` / `gp.player.set` + `gp.player.sync`).
-  - Лидерборд: поле `score`, сортировка `DESC`, `limit: 10`, `withMe: 'first'`.
-  - Реклама: Preloader + Fullscreen/Interstitial (кулдаун ≥90с) + 4 Rewarded-слота.
-  - IAP-теги (из `backpack-merge-gp\GAMEPUSH_SETUP.md`): `starter_pack`, `no_ads`, `shards_small`, `shards_large`.
+### 1) VK Games (`App ID 54980034`)
+- **Статус:** `in_review` (`Mobile=Проверка`, `m.web=Проверка`; подано 20.12.2026 01:50).
+- **URL:** `https://vk.com/app54980034` | **Модерация:** `https://dev.vk.ru/ru/admin/app-settings/54980034/moderation`
+- **Хостинг:** `https://gaming03587-oss.github.io/backpack-merge/` (автодеплой `pages.yml` с `main`, v16).
+- **GamePush:** площадка `Игры VK (54980034)` подключена в SDK, `FetchPlayerProjectConfig` / `SyncPlayer` (`x-platform: VK`) → `200 OK`, все 4 IAP настроены (голоса VK: 14 / 7 / 7 / 21).
+- **Ассеты:** `store-assets/vk/`.
 
-### itch.io
-- **Project ID:** `5673861` (Creator: `gaming03587-oss`)
-- **Статус:** `published` (`Public / Released`)
-- **URL:** `https://gaming03587-oss.itch.io/backpack-merge`
-- **Summary / Edit:** `https://itch.io/game/summary/5673861` | `https://itch.io/game/edit/5673861`
-- **Сборка:** `backpack-merge-gp-v14.zip` (781 KB, загружена 20.12.2026 01:20), HTML5 1280×720 (Mobile friendly + Fullscreen).
-- **Статистика (20.12.2026):** 1 просмотр, 1 запуск в браузере, 126 показов за 7д (CTR 0.79%). Платежи не настроены (Suggested $2.00, но `$0 or donate` работает); не выбран AI generation disclosure.
-- **Чек-лист:**
-  - [x] Страница игры создана (`ID 5673861`) и зафиксирована в `tracker/`.
-  - [x] Веб-билд (`backpack-merge-gp-v14.zip`) загружен, HTML5 1280×720 (Mobile friendly + Fullscreen), цена `$0 or donate`.
-  - [ ] Добавить скриншоты (обложка есть, скриншоты 0/4).
-  - [ ] Добавить EN/RU описания из `store-assets/STORE_COPY.md`, жанр/теги и AI generation disclosure.
+### 2) CrazyGames (`Game ID 258783`)
+- **Статус:** `in_review` (`AWAITING REVIEW`, поток *Basic Launch*, подано 20.12.2026 до паузы 21 дек – 10 янв).
+- **Аккаунт:** `mmm_company` | **Панель:** `https://developer.crazygames.com/games/71b1934c-9b24-4196-9ff9-1009951512be`
+- **Билд:** v16 Build #2 (`191d932b-38c0-4b4d-9845-a00037923f17`, 1 MB, распакованные файлы `dist/`), `LocalStorage (APS)`, `Mute audio support`.
+- **QA:** `<50 MB` и `gameplayStart()` — зелёные, **0 предупреждений**.
+- **Ассеты:** `store-assets/crazygames/` (`cover_16x9_1920x1080.png`, `cover_2x3_800x1200.png`, `cover_1x1_800x800.png`, `video_portrait_1080x1620.mp4`) + `store-assets/yandex/gameplay_yandex_16x9.mp4`.
+- **После одобрения Basic Launch:** включить обратно 4 галочки рекламы CrazyGames в `https://gamepush.com/panel/projects/35502/advertisements/` при переходе на *Full Launch*.
 
-### VK (VK Play / VK Games)
-- **App ID:** `54980034` (Company: Oakward Games)
-- **Статус:** `in_review` (Включено как непроверенное, доступно по ссылке; проверка ВК: `Mobile=Проверка`, `m.web=Проверка`, `Web=-`; ОК: не подано).
-- **URL приложения:** `https://vk.com/app54980034`
-- **Панель модерации:** `https://dev.vk.ru/ru/admin/app-settings/54980034/moderation`
-- **Хостинг iframe:** `https://gaming03587-oss.github.io/backpack-merge/` (**ВАЖНО:** указывает на GitHub Pages ветки `main` без фонов/классов из v14/v15 — нужно проверить, что именно видят модераторы!).
-- **Хронология:**
-  - **2026-12-20 01:32 (+03:00):** приложение создано в `dev.vk.ru` (ID `54980034`).
-  - **2026-12-20 01:48 (+03:00):** приложение включено на всех пользователей (непроверенное, по ссылке).
-  - **2026-12-20 01:50 (+03:00):** отправлено на проверку модерации VK (Mob.Web, Android, Web).
-- **Ассеты готовы в `store-assets/vk/`:** скриншоты `1200x600`, `600x1200`, `1280x720`, обложки, `icon-96x96.png`, `snippet-1120x630.png`, Lottie-иконка `launch-icon-96x96.json`.
-- **Чек-лист:**
-  - [x] Карточка приложения VK создана (`App ID 54980034`) и внесена в `tracker/`.
-  - [x] Графика из `store-assets/vk/` и `launch-icon-96x96.json` подготовлены.
-  - [ ] Проверить, что отдаётся на GitHub Pages (`main` vs v14/v15), и проверить VK Bridge / GamePush SDK внутри VK iframe.
-  - [ ] Дождаться ответа модерации VK Games.
+### 3) itch.io (`Project ID 5673861`)
+- **Статус:** `published` (`Public / Released`).
+- **URL:** `https://gaming03587-oss.itch.io/backpack-merge` | **Edit:** `https://itch.io/game/edit/5673861`
+- **Билд:** `dist.zip` v16 (789 KB, upload ID `21682011`), HTML5 1280×720 (Mobile friendly + Fullscreen), live проверен (0 ошибок).
+- **Витрина:** EN описание, How to Play, Genre `Strategy`, 7 тегов, 4 скриншота `1280×720`. (AI disclosure и цена `$0 or donate` — на усмотрение автора.)
+
+### 4) Яндекс Игры (`App ID 675363`)
+- **Статус:** `draft` (организация `mmm0101` — Одобрена; карточка **RU 100% 12/12**, **EN 100% 12/12**, **0 предупреждений**).
+- **Панель:** `https://games.yandex.ru/console/games/675363#draft` | **Превью:** `https://yandex.ru/games/app/675363?draft=true`
+- **Билд:** `0.16` (`dist.zip` v16, archive ID `15511115`), проверен на `?draft=true` (0 JS-ошибок, GamePush `x-platform: YANDEX` → `200 OK`).
+- **Ассеты:** `store-assets/yandex/` (4 непрозрачных `1080×1920` PNG + `video_1080x1920.mp4` + `gameplay_yandex_16x9.mp4`).
+- **Блокер отправки:** Яндекс временно приостановил модерацию новых игр («Сейчас принимаются только обновления опубликованных игр») и регистрацию ЕЛС.
+
+### 5) GamePush (`Project ID 35502`)
+- **Статус:** `rejected` (дистрибуция отклонена; апелляция + follow-up отправлены в `official@gamepush.com`, тред `1a28fdc6df8631b9`, ждём ответа).
+- **Панель:** `https://gamepush.com/panel/projects/35502/distribution/` (переключатель слева `Дистрибуция` ↔ `SDK` открывает `/platforms/`, `/products`, `/advertisements/`).
+- **Сборки на S3 GamePush:**
+  - `v4` (live): `https://s3.eponesh.com/games/35502/v4/`
+  - `v6` (draft, **v16**, 21.12.2026): `https://s3.eponesh.com/games/draft/35502/v6/` (0 ошибок и 0 предупреждений).
+- **Подключённые площадки в SDK:** `Игры VK (54980034)`, `Яндекс Игры (675363)`, `CrazyGames` (реклама CG временно выключена на Basic Launch).
+- **Настроенные IAP-продукты (`/products`):**
+  - `starter_pack` (ID `27948`, 99₽ / 14 голосов VK)
+  - `no_ads` (ID `27949`, 49₽ / 7 голосов VK)
+  - `shards_small` (ID `27950`, 49₽ / 7 голосов VK)
+  - `shards_large` (ID `27951`, 149₽ / 21 голос VK)
 
 ---
 
 ## 5. Ключевая архитектура и скрипты
 
 - **`package.json`:** `backpack-merge@0.1.0`, TypeScript `5.8.2` + Vite `6.2.0`.
-  - `npm run dev` — локальный dev-сервер Vite.
+  - `npm run dev` — локальный dev-сервер Vite (доступен `window.__debug` и `window.__analyticsLog`).
   - `npm run build` — `tsc --noEmit && vite build`.
-  - `npm run preview` — предпросмотр собранного `dist/`.
-  - `npm run pack` — `node scripts/pack.mjs` (упаковка архива для загрузки).
-- **`src/platform/gamepush.ts`** (699 строк): адаптер GamePush SDK — облачное сохранение `save`, лидерборд `score`, preloader / interstitial (90s cooldown) / 4 rewarded-слота, события паузы/мута/языка и защита `DENIED_BACKEND_PLATFORMS`.
-- **`store-assets/STORE_COPY.md`:** готовые тексты витрины (RU / EN / TR), технические параметры GamePush и описание механик.
-- **`store-assets/`:** `cover-800x470.png`, `icon-512x512.png`, `icon-576x576.png`, `favicon-32x32.png`, `vk/`.
+  - `npm run check` — проверка целостности релиза (`scripts/check.mjs`).
+  - `npm run pack` — сборка и упаковка универсального `dist.zip` (`scripts/pack.mjs`).
+- **`src/platform/gamepush.ts`:** адаптер GamePush SDK — облачное сохранение `save`, лидерборд `score`, preloader / interstitial (90s cooldown) / 4 rewarded-слота, IAP (`fetchIapCatalog`, `purchaseProduct`, `consumeProduct`), воронка аналитики (`trackGoal`, `trackHit`), пауза/мут/язык.
+- **`tracker/`:** локальный дашборд (`tracker/run.bat`, `http://127.0.0.1:8780`, ярлык `Desktop\Backpack Merge Tracker.lnk`, AI-анализ через `agy` `gemini-helium-low`).
 
 ---
 
-## 6. Утилита трекера (`tracker/`)
+## 6. План на следующую сессию
 
-- **Запуск:** `tracker/run.bat`
-- **Адрес:** `http://127.0.0.1:8780`
-- **AI-модель (`agy` CLI):** `gemini-helium-low` (`Gemini Helium (Low)`)
-- **Назначение:** локальный дашборд для отслеживания версий сборок, статусов модерации (GamePush / itch.io / VK), заметок и черновиков ответов.
+1. **Проверить ответы модерации:**
+   - **VK Games** (`54980034`) — если есть замечания, оперативно закрыть; если одобрено — провести боевую проверку 4 IAP-товаров и аналитики.
+   - **CrazyGames** (`258783`) — как только одобрят *Basic Launch*, включить обратно 4 рекламных формата CrazyGames в GamePush (`35502`) и переходить на *Full Launch*.
+   - **GamePush** (`official@gamepush.com`, тред `1a28fdc6df8631b9`) — проверить почту.
+   - **Яндекс Игры** (`675363`) — отправить на модерацию, как только Яндекс откроет приём новых игр и ЕЛС.
+2. **Расширение площадок (по желанию):** выход на **OK.ru (Одноклассники)** через GamePush SDK.
+3. **Продуктовый апдейт v17 (по желанию):** ежедневные награды / квесты для D1/D7 retention перед основным потоком трафика.
 
 ---
-
-## 7. Открытые задачи и следующие шаги
-
-1. Дождаться ответа `official@gamepush.com` на апелляцию/follow-up (тред `1a28fdc6df8631b9`).
-2. Проверить деплой GitHub Pages (`https://gaming03587-oss.github.io/backpack-merge/`) для VK Games (`App ID 54980034`) — ветка `main` сейчас не содержит фоны/классы из v14/v15.
-3. Дозаполнить витрину itch.io (`ID 5673861`): описание, жанр/теги, 4 скриншота, AI generation disclosure.
-4. Решить, выкладывать ли **v15** (`C:\Users\dcp\backpack-merge-gp\dist.zip`) в GamePush после проверки и синхронизировать ли код с `C:\Users\dcp\backpack-merge`.
-5. Закоммитить или рассортировать неотслеживаемые ассеты (`store-assets/favicon-32x32.png`, `icon-576x576.png`, `store-assets/vk/`).
-
-### Как обновлять этот файл между сессиями
-- После каждой новой сборки добавляйте строку в раздел **3** (путь, размер, дата, что изменилось).
-- После писем/ответов модерации обновляйте дату в заголовке, **TL;DR** и хронологию в разделе **4**.
-- Когда появляются URL/ID площадок или меняется статус коммитов, синхронизируйте разделы **2** и **4** и локальные записи в `tracker/`.
-- Никогда не вставляйте сюда приватные токены, ключи API и пароли — только ссылки на файлы, где они подключены.
 
 <!-- TRACKER_SYNC_START -->
 ## Снимок трекера (автосинхронизация)
 
-- **Синхронизировано:** `2026-12-21T00:34:49+03:00`
+- **Синхронизировано:** `2026-12-21T00:38:18+03:00`
 - **Последняя проверка URL:** `2026-12-21T00:31:22+03:00`
 
 | Площадка | Статус | Модерация | Чек-лист | Версия | HTTP |
