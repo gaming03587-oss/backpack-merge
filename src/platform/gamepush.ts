@@ -120,6 +120,10 @@ interface GpSdk {
     canAddShortcut?: boolean;
     addShortcut?: () => Promise<boolean | { success?: boolean }>;
   };
+  analytics?: {
+    hit?: (url: string) => void;
+    goal?: (event: string, value?: string | number) => void;
+  };
   payments?: {
     isAvailable?: boolean;
     products?: GpProduct[];
@@ -257,6 +261,8 @@ export class GamePushPlatform {
   private pendingCloudJson: string | null = null;
   private pendingScore: number | null = null;
   private cloudSaveTimer: number | null = null;
+  private pendingGoals: Array<{ event: string; value?: string | number }> = [];
+  private sentOnceGoals = new Set<string>();
 
   public onPauseChange(cb: (paused: boolean) => void): void {
     this.pauseHandler = cb;
@@ -494,6 +500,56 @@ export class GamePushPlatform {
     }
     if (this.gameplayActive) {
       this.sendGameplayStart();
+    }
+    this.flushPendingGoals();
+  }
+
+  public getPlatformType(): string {
+    return (this.gp?.platform?.type ?? 'STANDALONE').toUpperCase();
+  }
+
+  private flushPendingGoals(): void {
+    if (!this.gp?.analytics?.goal || this.pendingGoals.length === 0) return;
+    const queued = this.pendingGoals.splice(0, this.pendingGoals.length);
+    for (const item of queued) {
+      try {
+        this.gp.analytics.goal(item.event, item.value);
+      } catch {
+        // ignore analytics errors
+      }
+    }
+  }
+
+  public trackGoal(event: string, value?: string | number, onceKey?: string): void {
+    if (onceKey) {
+      if (this.sentOnceGoals.has(onceKey)) return;
+      this.sentOnceGoals.add(onceKey);
+    }
+    if (import.meta.env.DEV) {
+      const w = window as unknown as {
+        __analyticsLog?: Array<{ ts: number; event: string; value?: string | number }>;
+      };
+      if (!Array.isArray(w.__analyticsLog)) w.__analyticsLog = [];
+      w.__analyticsLog.push({ ts: Date.now(), event, value });
+      if (w.__analyticsLog.length > 100) w.__analyticsLog.shift();
+    }
+    if (this.gp?.analytics?.goal) {
+      try {
+        this.gp.analytics.goal(event, value);
+      } catch {
+        // ignore analytics errors
+      }
+    } else if (!this.attached && this.pendingGoals.length < 25) {
+      this.pendingGoals.push({ event, value });
+    }
+  }
+
+  public trackHit(url: string): void {
+    if (!this.gp?.analytics?.hit) return;
+    try {
+      this.gp.analytics.hit(url);
+    } catch {
+      // ignore analytics errors
     }
   }
 
@@ -853,6 +909,7 @@ export class GamePushPlatform {
       );
       if (shown !== false) {
         this.lastInterstitialAt = Date.now();
+        this.trackGoal('ad_interstitial_shown');
       }
     } catch {
       // ignore ad errors

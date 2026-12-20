@@ -147,6 +147,7 @@ async function bootstrap(): Promise<void> {
     onStartNewRun: () => {
       store.startNewRun();
       platform.gameplayStart();
+      platform.trackGoal('run_start', store.save.meta.selectedHero);
     },
     onContinueRun: () => {
       store.continueRun();
@@ -162,6 +163,9 @@ async function bootstrap(): Promise<void> {
           ui.showToast(t('toastNeedItem'));
         }
         return;
+      }
+      if (run.wave <= 3 || run.wave % 5 === 0) {
+        platform.trackGoal('wave_start', run.wave);
       }
       currentSim = createBattleSimulation(run, store.save.meta, godMode);
       accumulator = 0;
@@ -199,6 +203,7 @@ async function bootstrap(): Promise<void> {
       if (store.doubleResultCrystals()) {
         sound.playVictory();
         ui.showToast(t('toastDoubled'));
+        platform.trackGoal('ad_rewarded_complete', 'double_crystals');
       }
     },
     onRewardedReroll: async () => {
@@ -210,6 +215,7 @@ async function bootstrap(): Promise<void> {
       if (store.applyAdReroll()) {
         sound.playBuy();
         ui.showToast(t('toastAdReroll'));
+        platform.trackGoal('ad_rewarded_complete', 'reroll');
       }
     },
     onRewardedGold: async () => {
@@ -221,6 +227,7 @@ async function bootstrap(): Promise<void> {
       if (store.applyAdGold()) {
         sound.playBuy();
         ui.showToast(t('toastAdGold'));
+        platform.trackGoal('ad_rewarded_complete', 'gold');
       }
     },
     onRewardedRevive: async () => {
@@ -233,13 +240,16 @@ async function bootstrap(): Promise<void> {
         platform.gameplayStart();
         sound.playHeal();
         ui.showToast(t('toastRevived'));
+        platform.trackGoal('ad_rewarded_complete', 'revive');
       }
     },
     onDeclineRevive: () => {
+      const waveReached = store.save.activeRun?.wave ?? 1;
       sound.playDefeat();
       store.declineRevive();
       platform.gameplayStop();
       platform.flushCloudSave();
+      platform.trackGoal('run_end', waveReached);
       void platform.submitScore(store.save.meta.bestWave);
     },
     onOpenLeaderboard: () =>
@@ -257,9 +267,11 @@ async function bootstrap(): Promise<void> {
       if (!def || purchaseFlowActive) return false;
       if (!def.consumable && store.isIapOwned(id)) return false;
       purchaseFlowActive = true;
+      platform.trackGoal('iap_purchase_attempt', id);
       try {
         const res = await platform.purchaseProduct(id);
         if (!res.ok) {
+          platform.trackGoal('iap_purchase_fail', res.cancelled ? `${id}:cancelled` : id);
           if (!res.cancelled) {
             ui.showToast(t('toastPurchaseFailed'));
           }
@@ -275,9 +287,11 @@ async function bootstrap(): Promise<void> {
         if (applied) {
           sound.playVictory();
           ui.showToast(t('iapToastSuccess'));
+          platform.trackGoal('iap_purchase_success', id);
         }
         return true;
       } catch {
+        platform.trackGoal('iap_purchase_fail', `${id}:error`);
         ui.showToast(t('toastPurchaseFailed'));
         return false;
       } finally {
@@ -290,6 +304,7 @@ async function bootstrap(): Promise<void> {
       platform.setLang(lang);
     },
     onMuteChanged: (muted) => platform.notifyUserMute(muted),
+    onTrackGoal: (event, value, onceKey) => platform.trackGoal(event, value, onceKey),
   });
 
   platform.onLangChange((lang) => {
@@ -323,6 +338,7 @@ async function bootstrap(): Promise<void> {
     if (!readyCalled) {
       readyCalled = true;
       platform.ready();
+      platform.trackGoal('session_start', platform.getPlatformType(), 'session_start');
     }
     if (store.screen === 'MENU') {
       void platform.showPreloaderOnce();
@@ -428,6 +444,7 @@ async function bootstrap(): Promise<void> {
             const numeral = formatLoopNumeral(res.newLoop ?? 2);
             ui.showToast(`${t('loopLabel')} ${numeral}! +${res.goldReward ?? 0}g`);
             platform.flushCloudSave();
+            platform.trackGoal('loop_complete', res.newLoop ?? 2);
             void platform.submitScore(store.save.meta.bestWave);
             void platform.showInterstitial();
             if (res.waveCompleted === 20) {
@@ -437,6 +454,9 @@ async function bootstrap(): Promise<void> {
             sound.playVictory();
             ui.showToast(`${t('toastWin')} +${res.goldReward ?? 0}g`);
             platform.flushCloudSave();
+            if (res.waveCompleted && (res.waveCompleted <= 3 || res.waveCompleted % 5 === 0)) {
+              platform.trackGoal('wave_win', res.waveCompleted);
+            }
             void platform.submitScore(store.save.meta.bestWave);
             if (res.waveCompleted === 5) {
               void platform.maybeRequestReview();
@@ -454,15 +474,19 @@ async function bootstrap(): Promise<void> {
           } else if (res.type === 'offer_revive') {
             platform.gameplayStop();
             if (!platform.isRewardedAvailable()) {
+              const waveReached = store.save.activeRun?.wave ?? 1;
               sound.playDefeat();
               store.declineRevive();
               platform.flushCloudSave();
+              platform.trackGoal('run_end', waveReached);
               void platform.submitScore(store.save.meta.bestWave);
             }
           } else if (res.type === 'defeat_run') {
+            const waveReached = store.lastResult?.reachedWave ?? 1;
             sound.playDefeat();
             platform.gameplayStop();
             platform.flushCloudSave();
+            platform.trackGoal('run_end', waveReached);
             void platform.submitScore(store.save.meta.bestWave);
           }
         }

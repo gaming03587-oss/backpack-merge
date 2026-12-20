@@ -478,6 +478,22 @@ export class GameStore {
       investedGold: ITEMS[si.defId].shopCost,
     }));
 
+    const initialShopSlots = rollShopSlots(this.save.meta, 1);
+    if (!this.save.meta.tutorialDone && this.save.meta.bestWave === 0 && startItems.length > 0) {
+      const starterId = startItems[0].defId;
+      const starterDef = ITEMS[starterId];
+      if (starterDef && !initialShopSlots.some((s) => s && s.defId === starterId && s.level === 1)) {
+        initialShopSlots[0] = {
+          uid: createItemUid(),
+          defId: starterId,
+          level: 1,
+          col: -1,
+          row: -1,
+          investedGold: starterDef.shopCost,
+        };
+      }
+    }
+
     const run: RunState = {
       wave: 1,
       lives: START_LIVES,
@@ -487,7 +503,7 @@ export class GameStore {
       rerollCount: 0,
       items: startItems,
       bench: [],
-      shopSlots: rollShopSlots(this.save.meta, 1),
+      shopSlots: initialShopSlots,
       speedMult: 1,
       modifiers: {},
       pendingModifiers: null,
@@ -504,14 +520,15 @@ export class GameStore {
     this.notify();
   }
 
-  public nextTutorialStep(): void {
-    if (this.tutorialStep === null) return;
-    if (this.tutorialStep >= 4) {
+  public nextTutorialStep(): boolean {
+    if (this.tutorialStep === null) return false;
+    if (this.tutorialStep >= 3) {
       this.skipTutorial();
-      return;
+      return true;
     }
     this.tutorialStep += 1;
     this.notify();
+    return false;
   }
 
   public skipTutorial(): void {

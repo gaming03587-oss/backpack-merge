@@ -249,6 +249,7 @@ export interface DomUiCallbacks {
   onRestoreIap: () => Promise<number>;
   onLangChanged: (lang: string) => void;
   onMuteChanged: (muted: boolean) => void;
+  onTrackGoal?: (event: string, value?: string | number, onceKey?: string) => void;
 }
 
 function escapeHtml(text: string): string {
@@ -530,6 +531,7 @@ export class DomScreens {
     this.root.querySelectorAll('[data-action="open-iap"]').forEach((el) => {
       el.addEventListener('click', () => {
         sound.playClick();
+        this.callbacks.onTrackGoal?.('iap_shop_open');
         this.openIapModal();
       });
     });
@@ -959,6 +961,33 @@ export class DomScreens {
         this.store.loopBanner ||
         (run.pendingModifiers && run.pendingModifiers.length > 0),
     );
+
+    let coachHtml = '';
+    if (run.wave === 1 && tutStep === null && !hasPrepModal) {
+      const ownedAll = [...run.items, ...run.bench];
+      let hasMergePair = false;
+      for (let i = 0; i < ownedAll.length && !hasMergePair; i++) {
+        for (let j = i + 1; j < ownedAll.length; j++) {
+          if (canMerge(ownedAll[i], ownedAll[j])) {
+            hasMergePair = true;
+            break;
+          }
+        }
+      }
+      if (hasMergePair) {
+        coachHtml = `<div class="ftue-coach-pill" role="status">${t('coachDoMerge')}</div>`;
+      } else {
+        const hasAffordableMergeOffer = run.shopSlots.some(
+          (slot) =>
+            slot !== null &&
+            ITEMS[slot.defId].shopCost <= run.gold &&
+            ownedAll.some((o) => canMerge(o, slot)),
+        );
+        if (hasAffordableMergeOffer) {
+          coachHtml = `<div class="ftue-coach-pill" role="status">${t('coachBuyMerge')}</div>`;
+        }
+      }
+    }
     const prepInertAttr = hasPrepModal ? ' inert' : '';
     const emptyBag = run.items.length === 0;
     const allSlotsLocked =
@@ -989,6 +1018,7 @@ export class DomScreens {
 
         <div class="prep-layout"${prepInertAttr}>
           <div class="prep-left">
+            ${coachHtml}
             <div class="pack-stage">
               <div class="backpack-grid${tutPackLit}" style="--grid-cols:${cols};--grid-rows:${rows};">
                 ${cellsHtml}
@@ -1183,11 +1213,16 @@ export class DomScreens {
 
     this.root.querySelector('[data-action="tut-next"]')?.addEventListener('click', () => {
       sound.playClick();
-      this.store.nextTutorialStep();
+      const completed = this.store.nextTutorialStep();
+      if (completed) {
+        this.callbacks.onTrackGoal?.('tutorial_complete', undefined, 'tutorial_done');
+      }
     });
     this.root.querySelector('[data-action="tut-skip"]')?.addEventListener('click', () => {
+      const skippedAt = (this.store.tutorialStep ?? 0) + 1;
       sound.playClick();
       this.store.skipTutorial();
+      this.callbacks.onTrackGoal?.('tutorial_skip', skippedAt, 'tutorial_done');
     });
     this.root.querySelector('[data-action="loop-banner-ok"]')?.addEventListener('click', () => {
       sound.playClick();
@@ -1730,15 +1765,22 @@ export class DomScreens {
       .forEach((el) => el.classList.remove('merge-candidate', 'craft-candidate'));
   }
 
-  private flagMergedCard(): void {
+  private flagMergedCard(popLabel?: string, isCraft = false): void {
     this.lastMergedUid = this.store.selectedItemUid;
     if (!this.lastMergedUid) return;
     const uid = this.lastMergedUid;
-    const el = this.root.querySelector(`.item-card[data-uid="${uid}"]`);
+    const el = this.root.querySelector(`.item-card[data-uid="${uid}"]`) as HTMLElement | null;
     if (el) {
       el.classList.remove('just-merged');
-      void (el as HTMLElement).offsetWidth;
+      void el.offsetWidth;
       el.classList.add('just-merged');
+      if (popLabel) {
+        const pop = document.createElement('span');
+        pop.className = `grid-float-pop${isCraft ? ' is-craft' : ''}`;
+        pop.textContent = popLabel;
+        el.appendChild(pop);
+        window.setTimeout(() => pop.remove(), 860);
+      }
     }
     window.setTimeout(() => {
       if (this.lastMergedUid === uid) this.lastMergedUid = null;
@@ -1842,16 +1884,20 @@ export class DomScreens {
           changed?: boolean;
         };
         if (res.crafted) {
-          this.flagMergedCard();
+          this.flagMergedCard('✦', true);
           sound.playCraft();
           this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
+          this.callbacks.onTrackGoal?.('first_craft', res.crafted, 'first_craft');
+          this.callbacks.onTrackGoal?.('item_craft', res.crafted);
         } else if (res.merged) {
-          this.flagMergedCard();
           const mergedLevel = this.store.save.activeRun?.items
             .concat(this.store.save.activeRun.bench)
             .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
+          this.flagMergedCard(`${t('lvl')}${mergedLevel} ▲`);
           sound.playMerge(mergedLevel);
           this.showToast(t('toastMerge'));
+          this.callbacks.onTrackGoal?.('first_merge', mergedLevel, 'first_merge');
+          this.callbacks.onTrackGoal?.('item_merge', mergedLevel);
         } else if (res.changed !== false) {
           sound.playDrop();
         }
@@ -1865,16 +1911,20 @@ export class DomScreens {
           changed?: boolean;
         };
         if (res.crafted) {
-          this.flagMergedCard();
+          this.flagMergedCard('✦', true);
           sound.playCraft();
           this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
+          this.callbacks.onTrackGoal?.('first_craft', res.crafted, 'first_craft');
+          this.callbacks.onTrackGoal?.('item_craft', res.crafted);
         } else if (res.merged) {
-          this.flagMergedCard();
           const mergedLevel = this.store.save.activeRun?.items
             .concat(this.store.save.activeRun.bench)
             .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
+          this.flagMergedCard(`${t('lvl')}${mergedLevel} ▲`);
           sound.playMerge(mergedLevel);
           this.showToast(t('toastMerge'));
+          this.callbacks.onTrackGoal?.('first_merge', mergedLevel, 'first_merge');
+          this.callbacks.onTrackGoal?.('item_merge', mergedLevel);
         } else if (res.changed !== false) {
           sound.playDrop();
         }
