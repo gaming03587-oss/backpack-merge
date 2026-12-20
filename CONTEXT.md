@@ -138,14 +138,15 @@
 <!-- TRACKER_SYNC_START -->
 ## Снимок трекера (автосинхронизация)
 
-- **Синхронизировано:** `2026-12-20T23:22:27+03:00`
+- **Синхронизировано:** `2026-12-21T00:00:16+03:00`
 - **Последняя проверка URL:** `2026-12-20T23:10:24+03:00`
 
 | Площадка | Статус | Модерация | Чек-лист | Версия | HTTP |
 | --- | --- | --- | --- | --- | --- |
-| GamePush | `rejected` | `rejected` | 5/7 | v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip) | 200 |
-| itch.io | `published` | `published` | 7/7 | backpack-merge-gp-v14.zip (781 KB, 20.12.2026 01:20) | — |
-| VK Games | `in_review` | `in_review` | 5/7 | GitHub Pages (gaming03587-oss.github.io/backpack-merge/) | — |
+| GamePush | `rejected` | `rejected` | 6/7 | v5 (20.12.2026 00:46, из backpack-merge-gp-v14.zip) | 200 |
+| itch.io | `published` | `published` | 7/7 | dist.zip v15 (788 KB, upload ID 21680581, 20.12.2026) | — |
+| VK Games | `in_review` | `in_review` | 6/7 | v15 via GitHub Pages (commit 76439ac, Run #3) | — |
+| Яндекс Игры | `draft` | `not_submitted` | 3/4 | dist.zip v15 (версия 0.15, archive 15510299) | — |
 
 **Последние сборки:**
 

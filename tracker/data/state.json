@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20T23:22:27+03:00",
+  "updated_at": "2026-12-21T00:00:16+03:00",
   "project": {
     "name": "Backpack Merge",
     "titles": {
@@ -130,9 +130,9 @@
         {
           "id": "gp-iap",
           "label": "IAP теги настроены (starter_pack, no_ads, shards_small, shards_large)",
-          "done": false,
+          "done": true,
           "category": "monetization",
-          "note": ""
+          "note": "Настроены 4 товара в GamePush 35502: starter_pack (27948, 99₽/14 гол.), no_ads (27949, 49₽/7 гол.), shards_small (27950, 49₽/7 гол.), shards_large (27951, 149₽/21 гол.)"
         },
         {
           "id": "gp-reply",
@@ -166,6 +166,14 @@
           "title": "Follow-up письмо со ссылкой на draft v5",
           "body": "Отправлено уточнение со ссылкой на новый черновик v5 (https://s3.eponesh.com/games/draft/35502/v5/). Message ID: 1a290462d03d631d.",
           "source": "email:msg:1a290462d03d631d"
+        },
+        {
+          "id": "gamepush-evt-31057ceb",
+          "date": "2026-12-20T23:38:00+03:00",
+          "type": "update",
+          "title": "Настроены и проверены 4 IAP-товара в GamePush 35502",
+          "body": "Обновлены и проверены товары на https://gamepush.com/panel/projects/35502/products (RU/EN названия, описания, цены RUB и голоса VK): starter_pack (ID 27948, 99₽ / 14 голосов), no_ads (ID 27949, 49₽ / 7 голосов), shards_small (ID 27950, 49₽ / 7 голосов), shards_large (ID 27951, 149₽ / 21 голос).",
+          "source": "browser"
         }
       ]
     },
@@ -179,8 +187,8 @@
       "url": "https://gaming03587-oss.itch.io/backpack-merge",
       "draft_url": "https://itch.io/game/summary/5673861",
       "panel_url": "https://itch.io/game/edit/5673861",
-      "uploaded_version": "backpack-merge-gp-v14.zip (781 KB, 20.12.2026 01:20)",
-      "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280×720 (Mobile friendly + Fullscreen). Статистика: 1 просмотр, 1 запуск в браузере, 126 показов за 7д (CTR 0.79%). Внимание: не настроены платежи (Suggested $2.00, но $0 or donate работает); не выбран AI generation disclosure.",
+      "uploaded_version": "dist.zip v15 (788 KB, upload ID 21680581, 20.12.2026)",
+      "notes": "Creator: gaming03587-oss. Статус: Public / Released, HTML5 1280x720 (Mobile friendly + Fullscreen). Обновлено до v15 (dist.zip, upload ID 21680581), старый v14 удалён; на live проверены все 5 фонов (200 OK, 0 ошибок). Описание EN, How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280x720 заполнены. Осталось на усмотрение автора: настройка AI generation disclosure и цены ( or donate работает).",
       "last_checked": "",
       "http_status": null,
       "last_check": {},
@@ -251,6 +259,14 @@
           "title": "Витрина itch.io заполнена и проверена",
           "body": "Добавлено EN описание и How to Play, жанр Strategy, 7 тегов и 4 скриншота 1280×720. Сохранено и проверено на https://gaming03587-oss.itch.io/backpack-merge. Осталось вручную указать AI disclosure (если нужно).",
           "source": "browser"
+        },
+        {
+          "id": "itch-evt-v15",
+          "date": "2026-12-21T00:00:16+03:00",
+          "type": "update",
+          "title": "Обновлён HTML5-билд до v15 (dist.zip)",
+          "body": "Загружен dist.zip (788 KB, upload ID 21680581), старый backpack-merge-gp-v14.zip удалён. Проверено на live: v15 + 5 фонов 200 OK, 0 ошибок консоли.",
+          "source": "manual"
         }
       ]
     },
@@ -264,7 +280,7 @@
       "url": "https://vk.com/app54980034",
       "draft_url": "https://gaming03587-oss.github.io/backpack-merge/",
       "panel_url": "https://dev.vk.ru/ru/admin/app-settings/54980034/moderation",
-      "uploaded_version": "GitHub Pages (gaming03587-oss.github.io/backpack-merge/)",
+      "uploaded_version": "v15 via GitHub Pages (commit 76439ac, Run #3)",
       "notes": "Company: Oakward Games. Доступность: Включено (непроверенное, по ссылке). Статус проверки ВК: Mobile=Проверка, m.web=Проверка, Web=-. ОК: не подано. ВАЖНО: iframe указывает на GitHub Pages ветки main (без фонов/классов из v14/v15) — нужно проверить, что именно видят модераторы!",
       "last_checked": "",
       "http_status": null,
@@ -308,9 +324,9 @@
         {
           "id": "vk-bridge",
           "label": "Проверка VK Bridge / GamePush SDK внутри VK iframe",
-          "done": false,
+          "done": true,
           "category": "sdk",
-          "note": ""
+          "note": "Добавлена платформа VK (App ID 54980034) в GamePush 35502; FetchPlayerProjectConfig & SyncPlayer -> 200 OK"
         },
         {
           "id": "vk-feedback",
@@ -360,6 +376,94 @@
           "title": "GitHub Pages починен и проверен (0 ошибок)",
           "body": "Перезапущен workflow pages.yml (Run #2, ID 50675222297): build 12s + deploy 9s. Проверено на https://gaming03587-oss.github.io/backpack-merge/ — HTTP 200 на HTML/JS/CSS, 0 ошибок в консоли, игра и GamePush SDK загружаются корректно.",
           "source": "github-actions"
+        },
+        {
+          "id": "vk-evt-d575bca4",
+          "date": "2026-12-20T23:28:00+03:00",
+          "type": "update",
+          "title": "Выкачена актуальная версия v15 в VK через GitHub Pages",
+          "body": "Синхронизирован код v15 из backpack-merge-gp в main (commit 76439ac) и задеплоен через GitHub Actions Run #3 (50675766835, 790 KB). Проверено на GitHub Pages (200 на JS/CSS и все 5 фонов, 0 ошибок) и внутри https://vk.com/app54980034 (iframe рендерит v15: выбор героя, фоны, Кузница). Замечание из консоли VK: GamePush возвращает 400 (platform VK not found on Project ID 35502) — нужно добавить платформу VK (App ID 54980034) в панели GamePush для облачных сейвов/рекламы VK.",
+          "source": "browser"
+        },
+        {
+          "id": "vk-evt-36748cbb",
+          "date": "2026-12-20T23:31:00+03:00",
+          "type": "update",
+          "title": "Платформа VK (54980034) подключена в GamePush 35502",
+          "body": "В панели GamePush (режим SDK -> Платформы) добавлена площадка Игры VK с App ID 54980034. Проверка в https://vk.ru/app54980034 после hard-reload: FetchPlayerProjectConfig (x-platform: VK) и SyncPlayer вернули 200 OK (platformType: VK), ошибка 400 полностью устранена.",
+          "source": "browser"
+        }
+      ]
+    },
+    {
+      "id": "yandex",
+      "name": "Яндекс Игры",
+      "short_name": "ЯИ",
+      "project_id": "675363",
+      "status": "draft",
+      "moderation_status": "not_submitted",
+      "url": "https://yandex.ru/games/app/675363?draft=true",
+      "draft_url": "https://yandex.ru/games/app/675363?draft=true&debug-mode=16",
+      "panel_url": "https://games.yandex.ru/console/games/675363#draft",
+      "uploaded_version": "dist.zip v15 (версия 0.15, archive 15510299)",
+      "notes": "Организация mmm0101 (Одобрена). Черновик v0.15 (dist.zip, archive ID 15510299) заполнен на 100% (RU 12/12, EN 12/12): иконка, обложка, десктопные и 4 мобильных скриншота 1080x1920, горизонтальное, вертикальное и рекламные видео. Проверено на live draft (?draft=true): v15 + 5 фонов 200 OK, GamePush (x-platform: YANDEX) 200 OK, 0 JS-ошибок. Блокер отправки: Яндекс временно приостановил модерацию новых игр и регистрацию ЕЛС.",
+      "last_checked": "",
+      "http_status": null,
+      "last_check": {},
+      "checklist": [
+        {
+          "id": "ya-appid",
+          "label": "Черновик создан (ID 675363) и подключён в GamePush 35502",
+          "done": true,
+          "category": "store",
+          "note": "Добавлено в GamePush SDK -> Платформы"
+        },
+        {
+          "id": "ya-build",
+          "label": "Загружен актуальный dist.zip (v15) в черновик",
+          "done": true,
+          "category": "build",
+          "note": "Загружен dist.zip v15 (версия 0.15, archive ID 15510299), 0 ошибок"
+        },
+        {
+          "id": "ya-locales",
+          "label": "Локали RU/EN/TR, иконка 512x512, обложка 800x470, скриншоты",
+          "done": true,
+          "category": "assets",
+          "note": "RU/EN 75%, нет мобильных скринов и верт. видео"
+        },
+        {
+          "id": "ya-els",
+          "label": "Открытие регистрации ЕЛС и приёма новых игр на модерацию",
+          "done": false,
+          "category": "moderation",
+          "note": "Ожидание со стороны Яндекс Игр"
+        }
+      ],
+      "moderation_events": [
+        {
+          "id": "ya-evt-1",
+          "date": "2026-12-20T23:44:00+03:00",
+          "type": "note",
+          "title": "Проверка консоли Яндекс Игр (ID 675363)",
+          "body": "Профиль mmm0101 одобрен, черновик 675363 существует (ранее v0.1). Модерация новых игр временно закрыта Яндексом, ЕЛС недоступен. Площадка Яндекс Игры (675363) добавлена в GamePush 35502.",
+          "source": "browser"
+        },
+        {
+          "id": "yandex-evt-dee0d17b",
+          "date": "2026-12-20T23:48:00+03:00",
+          "type": "update",
+          "title": "Загружен и проверен dist.zip v15 (версия 0.15)",
+          "body": "Заменён архив в черновике 675363 (archive ID 15510299, версия 0.15, 0 предупреждений валидатора). Проверено на https://yandex.ru/games/app/675363?draft=true: JS/CSS и 5 фонов -> 200 OK, 0 JS-ошибок, GamePush GraphQL (x-platform: YANDEX) -> 200 OK, отображаются 3 класса героев и фоны. Отправка на модерацию новых игр пока закрыта самим Яндексом.",
+          "source": "browser"
+        },
+        {
+          "id": "ya-evt-100pct",
+          "date": "2026-12-21T00:00:16+03:00",
+          "type": "update",
+          "title": "Карточка черновика добита до 100% (RU/EN 12/12)",
+          "body": "Загружены 4 непрозрачных мобильных скриншота 1080x1920, вертикальное видео геймплея (video_1080x1920.mp4) и рекламные видео. Черновик сохранён с 0 предупреждениями валидатора.",
+          "source": "manual"
         }
       ]
     }
@@ -930,18 +1034,17 @@
     }
   ],
   "git_info": {
-    "checked_at": "2026-12-20T23:10:25+03:00",
+    "checked_at": "2026-12-20T23:32:08+03:00",
     "repo": "C:\\Users\\dcp\\backpack-merge",
     "branch": "main",
-    "last_commit": "2085881 ci: add GitHub Pages deployment workflow (2026-12-20 01:22:04 +0300)",
-    "dirty_count": 6,
+    "last_commit": "76439ac feat: sync backpack-merge-gp v15 with backgrounds, classes, crafting, and GitHub Pages paths (2026-12-20 23:26:26 +0300)",
+    "dirty_count": 5,
     "changed_files": [
-      "M README.md",
-      "?? CONTEXT.md",
+      "M CONTEXT.md",
+      " M tracker/data/state.json",
       "?? store-assets/favicon-32x32.png",
       "?? store-assets/icon-576x576.png",
-      "?? store-assets/vk/",
-      "?? tracker/"
+      "?? store-assets/vk/"
     ],
     "gp_repo": "C:\\Users\\dcp\\backpack-merge-gp",
     "gp_last_commit": "1e8014a feat: audited, fixed, and polished backpack-merge-gp v15 for GamePush (2026-12-20 00:29:46 +0300)"
