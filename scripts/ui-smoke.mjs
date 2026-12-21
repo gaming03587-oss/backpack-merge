@@ -23,6 +23,17 @@ try {
   const press = name => action(name).click();
   const resize = (width, height) => page.setViewportSize({ width, height });
   const focused = () => page.evaluate(() => document.activeElement.dataset.action);
+  await press('mixer');
+  const music = page.locator('[data-channel=music]');
+  const effects = page.locator('[data-channel=effects]');
+  await music.fill('35');
+  await effects.fill('70');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await press('mixer');
+  assert.equal(await music.inputValue(), '35');
+  assert.equal(await effects.inputValue(), '70');
+  await page.keyboard.press('Escape');
   await page.locator('[data-select-hero=rogue]').click();
   await press('new-run');
   for (let step = 1; step <= 4; step++) {
@@ -42,6 +53,32 @@ try {
   assert.equal(await focused(), 'close-recipes');
   await page.keyboard.press('Escape');
   assert.equal(await focused(), 'open-recipes');
+
+  // A cancelled drag must not mutate the build. Undo restores the original slot and gold.
+  const cards = page.locator('.grid-item-slot .item-card');
+  const gold = page.locator('[data-gold]');
+  const initialGold = await gold.innerText();
+  const firstItem = await cards.first().getAttribute('data-uid');
+  const moveTo = async locator => {
+    const rect = await locator.boundingBox();
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 5 });
+  };
+  await moveTo(cards.first());
+  await page.mouse.down();
+  await moveTo(page.locator('.bench-cell').first());
+  assert(await page.locator('.move-preview .loss').count() > 0);
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await page.locator('.drag-ghost').waitFor({ state: 'detached' });
+  assert.equal(await cards.count(), 2);
+  await moveTo(cards.first());
+  await page.mouse.down();
+  await moveTo(page.locator('.sell-zone'));
+  await page.mouse.up();
+  assert.equal(await cards.count(), 1);
+  await press('undo-sale');
+  assert.equal(await cards.first().getAttribute('data-uid'), firstItem);
+  await page.waitForFunction(value => document.querySelector('[data-gold]').textContent === value, initialGold);
 
   // Rogue starts with adjacent daggers in row two.
   await page.locator('.grid-cell').first().focus();
@@ -82,8 +119,18 @@ try {
     assert(dock.x >= 0 && dock.x + dock.width <= width);
     assert.equal(await page.locator('.dock-item').count(), 20);
   }
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert(await page.locator('html.game-paused').count());
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(await page.locator('html.game-paused').count(), 0);
+  await press('speed');
+  await page.reload();
+  await press('new-run');
+  await page.locator('[value=replace]').click();
+  await press('battle');
+  assert.match(await action('speed').innerText(), /×2/);
   assert.deepEqual(errors, []);
-  console.log('Passed tutorial, focus, merge, run replacement and full backpack checks.');
+  console.log('Passed audio, tutorial, focus, move preview, sale undo, merge, run replacement, full backpack, pause and speed checks.');
 } finally {
   await browser?.close();
   await server.close();

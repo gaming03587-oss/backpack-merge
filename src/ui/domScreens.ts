@@ -382,12 +382,18 @@ export class DomScreens {
   public render(): void {
     this.cancelActiveDrag();
     this.hideShopTooltip();
+    this.clearPreview();
+    const before = this.root.firstElementChild?.className;
     const wave = this.store.save.activeRun?.wave ?? 1;
     const biome = getBiomeForWave(wave);
     const screen = this.store.screen;
     document.body.className = `${biome.cssClass}${screen === 'BATTLE' ? ' in-battle' : ''}`;
     this.root.classList.toggle('battle-mode', screen === 'BATTLE' && !this.store.pendingRevive);
 
+    if (screen !== 'PREP') {
+      this.previousGold = undefined;
+      this.offers = [];
+    }
     if (screen === 'MENU') {
       this.renderMenu();
     } else if (screen === 'PREP') {
@@ -397,6 +403,14 @@ export class DomScreens {
     } else if (screen === 'RESULT') {
       this.renderResult();
     }
+    const surface = this.root.firstElementChild;
+    if (surface && before !== surface.className && !this.reducedMotion()) {
+      surface.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    }
+  }
+
+  private reducedMotion(): boolean {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   private renderUtilityButtons(): string {
@@ -480,6 +494,7 @@ export class DomScreens {
             <span class="ledger-item">${uiIcon('trophy')} ${t('bestRecord')}: <strong>${t('wave')} ${meta.bestWave}</strong></span>
           </div>
           <div class="menu-top-controls">
+            <button class="btn btn-ghost interactive mixer-open" data-action="mixer" aria-label="${t('mixer')}" title="${t('mixer')}">⚙</button>
             ${
               this.callbacks.isPaymentsAvailable()
                 ? `<button class="btn btn-ghost btn-shop-top interactive" data-action="open-iap" aria-label="${t('iapTitle')}">${uiIcon('gem_bag')} <span>${t('iapBtn')}</span></button>`
@@ -536,7 +551,7 @@ export class DomScreens {
           </section>
         </div>
         ${activeRun ? `
-          <dialog class="restart-dialog" aria-labelledby="restart-title" aria-describedby="restart-warning">
+          <dialog class="game-dialog restart-dialog" aria-labelledby="restart-title" aria-describedby="restart-warning">
             <form method="dialog" class="result-card">
               <h2 id="restart-title">${t('replaceTitle')}</h2>
               <p id="restart-warning">${tHeroName(getHeroClass(activeRun.heroClass).id)} · ${t('wave')} ${activeRun.wave}<br>${t('replaceWarning')}</p>
@@ -544,12 +559,36 @@ export class DomScreens {
               <button class="btn btn-ghost" value="replace">${t('freshRun')} · ${tHeroName(selectedHero)}</button>
             </form>
           </dialog>` : ''}
+        <dialog class="game-dialog mixer" aria-labelledby="mixer-title">
+          <form method="dialog" class="result-card">
+            <h2 id="mixer-title">${t('mixer')}</h2>
+            ${(['music', 'effects'] as const).map(channel => `
+              <label>${t(channel)}
+                <output>${sound.volume(channel)}%</output>
+                <input type="range" min="0" max="100" data-channel="${channel}" value="${sound.volume(channel)}">
+              </label>`).join('')}
+            <button class="btn btn-brass">${t('close')}</button>
+          </form>
+        </dialog>
         ${this.renderLeaderboardModalHtml()}
         ${this.renderIapModalHtml()}
       </div>
     `;
 
     this.bindUtilityButtons();
+    const mixer = this.root.querySelector<HTMLDialogElement>('.mixer')!;
+    this.root.querySelector('[data-action="mixer"]')?.addEventListener('click', () => {
+      sound.unlock();
+      mixer.showModal();
+    });
+    for (const input of mixer.querySelectorAll<HTMLInputElement>('[data-channel]')) {
+      const channel = input.dataset.channel === 'music' ? 'music' : 'effects';
+      input.addEventListener('input', () => {
+        sound.setVolume(channel, input.valueAsNumber);
+        input.parentElement!.querySelector('output')!.textContent = input.value + '%';
+      });
+      if (channel === 'effects') input.addEventListener('change', () => sound.playClick());
+    }
     this.root.querySelectorAll<HTMLButtonElement>('[data-select-hero]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const hid = btn.dataset.selectHero as HeroClassId;
@@ -840,6 +879,135 @@ export class DomScreens {
     `;
   }
 
+  private buildRates(items: PlacedItem[]): number[] {
+    const run = this.store.save.activeRun!;
+    // Compute live build summary (DPS incl. crits, armor/s, heal/s, poison/s)
+    let dps = 0;
+    let armPerSec = 0;
+    let healPerSec = 0;
+    let poisonPerSec = 0;
+    for (const it of items) {
+      if (it.defId === 'power_rune') continue;
+      const st = computeItemStats(it, items, run.gridTier, this.store.save.meta, run.wave, run.modifiers, run.heroClass);
+      if (st.cooldown <= 0) continue;
+      if (isArmor(it.defId)) {
+        armPerSec += st.finalPower / st.cooldown;
+      } else if (isHeal(it.defId)) {
+        healPerSec += st.finalPower / st.cooldown;
+      } else if (it.defId === 'poison_staff') {
+        poisonPerSec += st.finalPower / st.cooldown;
+      } else {
+        const expectedCritMult = 1 + st.critChance * (st.critMult - 1);
+        dps += (st.finalPower * expectedCritMult) / st.cooldown;
+        if (st.bonusPoison > 0) poisonPerSec += st.bonusPoison / st.cooldown;
+      }
+    }
+    return [dps, armPerSec, healPerSec, poisonPerSec];
+  }
+
+  private animateShop(gold: number, offers: (string | undefined)[]): void {
+    const start = this.previousGold;
+    const previous = this.offers;
+    this.previousGold = gold;
+    this.offers = offers;
+    if (this.reducedMotion()) return;
+    this.root.querySelectorAll<HTMLElement>('.shop-slot-wrap').forEach((el, i) => {
+      if (!offers[i] || previous[i] === offers[i]) return;
+      el.animate([{ opacity: 0.45, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }],
+        { delay: i * 36, duration: 180, easing: 'ease-out', fill: 'backwards' });
+    });
+    if (start === undefined || start === gold) return;
+    const label = this.root.querySelector<HTMLElement>('[data-gold]')!;
+    const begin = performance.now();
+    const update = (now: number) => {
+      if (!label.isConnected) return;
+      const t = Math.max(0, Math.min(1, (now - begin) / 230));
+      label.textContent = Math.round(start + (gold - start) * t * (2 - t)) + 'g';
+      if (t < 1 && !document.documentElement.classList.contains('game-paused')) requestAnimationFrame(update);
+      else label.textContent = gold + 'g';
+    };
+    update(begin);
+  }
+
+  private renderUndoSale(): void {
+    const sale = this.store.recentSale;
+    if (!sale || this.recipesOpen) return;
+    const notice = document.createElement('div');
+    notice.className = 'sale-notice';
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = `<span>${tItemName(sale.defId)} · +${sale.refund}g</span>
+      <button class="btn btn-brass btn-sm" data-action="undo-sale">${t('undoSale')}</button>`;
+    notice.querySelector('button')!.addEventListener('click', () => {
+      if (this.store.undoSale()) sound.playDrop(sale.defId);
+      notice.remove();
+    });
+    this.root.appendChild(notice);
+    window.setTimeout(() => notice.remove(), Math.max(0, sale.expires - Date.now()));
+  }
+
+  private previewSlot: HTMLElement | null = null;
+  private previewLabel: HTMLElement | null = null;
+
+  private clearPreview(): void {
+    this.previewSlot?.classList.remove('drop-invalid');
+    this.previewSlot = null;
+    this.previewLabel?.remove();
+    this.previewLabel = null;
+  }
+
+  private previewPlacement(slot: HTMLElement, item: PlacedItem): void {
+    if (this.previewSlot === slot) return;
+    this.clearPreview();
+    this.previewSlot = slot;
+    const run = this.store.save.activeRun;
+    if (!run) return;
+    const { gridCol, gridRow, benchIdx } = slot.dataset;
+    const col = Number(gridCol);
+    const row = Number(gridRow);
+    const target = benchIdx === undefined ? getItemAt(run.items, col, row) : run.bench[Number(benchIdx)];
+    const after = this.store.previewMove(item.uid, benchIdx === undefined ? { col, row } : { bench: Number(benchIdx) });
+    if (!after && target?.uid === item.uid) return;
+    const label = document.createElement('div');
+    label.className = 'move-preview';
+    if (after) {
+      const current = this.buildRates(run.items);
+      const next = this.buildRates(after);
+      const labels = [uiIcon('swords'), uiIcon('shield_hp'), t('hpShort'), t('poisonLabel')];
+      const changes = next.map((value, i) => {
+        const delta = Math.round((value - current[i]) * 10) / 10;
+        if (!delta) return '';
+        return `<span class="${delta > 0 ? 'gain' : 'loss'}">${labels[i]} ${delta > 0 ? '+' : ''}${delta}/${t('sec')}</span>`;
+      }).join('');
+      label.innerHTML = changes || t('noDelta');
+    } else {
+      label.textContent = t('noSpace');
+      slot.classList.add('drop-invalid');
+    }
+    document.body.appendChild(label);
+    this.previewLabel = label;
+  }
+
+  private returnGhost(ghost: HTMLElement, source: HTMLElement): void {
+    if (this.reducedMotion() || !source.isConnected) return;
+    const dest = source.getBoundingClientRect();
+    const dx = dest.left + dest.width / 2 - parseFloat(ghost.style.left);
+    const dy = dest.top + dest.height / 2 - parseFloat(ghost.style.top);
+    source.classList.add('dragging-source');
+    document.body.appendChild(ghost);
+    const finish = () => {
+      ghost.remove();
+      if (this.activeDrag?.sourceEl !== source) source.classList.remove('dragging-source');
+    };
+    const animation = ghost.animate([
+      { transform: 'translate(-50%, -50%) scale(1.05)' },
+      { transform: `translate(-50%, -50%) translate(${dx}px,${dy}px)` },
+    ], { duration: 175, easing: 'cubic-bezier(.16,.76,.35,1)' });
+    animation.onfinish = animation.oncancel = finish;
+  }
+
+  private previousGold?: number;
+  private offers: (string | undefined)[] = [];
+
   private renderPrep(): void {
     const run = this.store.save.activeRun;
     if (!run) return;
@@ -953,28 +1121,7 @@ export class DomScreens {
     const biome = getBiomeForWave(run.wave);
     const loopNum = formatLoopNumeral(getLoopNumber(run.wave));
 
-    // Compute live build summary (DPS incl. crits, armor/s, heal/s, poison/s)
-    let dps = 0;
-    let armPerSec = 0;
-    let healPerSec = 0;
-    let poisonPerSec = 0;
-    for (const it of run.items) {
-      if (it.defId === 'power_rune') continue;
-      const st = computeItemStats(it, run.items, run.gridTier, this.store.save.meta, run.wave, run.modifiers, run.heroClass);
-      if (st.cooldown <= 0) continue;
-      if (isArmor(it.defId)) {
-        armPerSec += st.finalPower / st.cooldown;
-      } else if (isHeal(it.defId)) {
-        healPerSec += st.finalPower / st.cooldown;
-      } else if (it.defId === 'poison_staff') {
-        poisonPerSec += st.finalPower / st.cooldown;
-      } else {
-        const expectedCritMult = 1 + st.critChance * (st.critMult - 1);
-        dps += (st.finalPower * expectedCritMult) / st.cooldown;
-        if (st.bonusPoison > 0) poisonPerSec += st.bonusPoison / st.cooldown;
-      }
-    }
-
+    const [dps, armPerSec, healPerSec, poisonPerSec] = this.buildRates(run.items);
     const buildStatsHtml = `
       <div class="build-stats-bar">
         ${dps > 0 || !poisonPerSec ? `<span class="bs-chip bs-dps">${uiIcon('swords')} ${dps.toFixed(1)}/${t('sec')}</span>` : ''}
@@ -1038,6 +1185,7 @@ export class DomScreens {
 
     this.root.innerHTML = `
       <div class="prep-backdrop"${prepBgStyle}>
+      <div class="atmosphere" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="prep-screen" style="--biome:${biome.accentColor}">
         <header class="prep-header"${tutStep !== null ? ' inert' : prepInertAttr}>
           <div class="prep-header-left">
@@ -1104,7 +1252,7 @@ export class DomScreens {
                   <span class="shop-title">${t('shopTitle')}</span>
                   ${adChipsHtml}
                 </div>
-                <div class="purse-badge">${uiIcon('coin', true)} ${run.gold}g</div>
+                <div class="purse-badge">${uiIcon('coin', true)} <span data-gold>${run.gold}g</span></div>
               </div>
 
               <div class="shop-slots${tutShopLit}">${shopHtml}</div>
@@ -1132,6 +1280,8 @@ export class DomScreens {
     `;
 
     this.bindUtilityButtons();
+    this.animateShop(run.gold, run.shopSlots.map(slot => slot?.uid));
+    this.renderUndoSale();
     this.root.querySelector('[data-action="poison-info"]')?.addEventListener('click', () => this.showToast(t('poisonHint')));
     this.root.querySelector<HTMLElement>('[data-action="close-recipes"]')?.focus({ preventScroll: true });
     this.root.querySelector('[data-action="open-recipes"]')?.addEventListener('click', () => {
@@ -1478,6 +1628,7 @@ export class DomScreens {
 
   private showShopTooltip(anchor: HTMLElement, slot: PlacedItem): void {
     this.hideShopTooltip();
+    this.markMergeCandidates(slot);
     const def = ITEMS[slot.defId];
     const power = scaleItemValue(slot.defId, def.baseValue, slot.level);
     let statShort = '';
@@ -1527,6 +1678,7 @@ export class DomScreens {
       this.shopHoldTimer = null;
     }
     if (this.shopTooltipEl) {
+      this.clearMergeCandidates();
       this.shopTooltipEl.remove();
       this.shopTooltipEl = null;
     }
@@ -1709,6 +1861,7 @@ export class DomScreens {
         this.activeDrag.ghost?.remove();
         this.activeDrag = null;
       }
+      this.clearPreview();
       this.resetSellZonePreview();
       this.clearDropHighlights();
       this.clearMergeCandidates();
@@ -1721,6 +1874,8 @@ export class DomScreens {
       if (!drag || ev.pointerId !== pointerId) return;
       cleanup();
       this.onPointerUp(drag, ev);
+      // A successful drop re-renders the inventory synchronously.
+      if (drag.ghost && drag.sourceEl.isConnected) this.returnGhost(drag.ghost, drag.sourceEl);
     };
 
     this.dragCleanup = cleanup;
@@ -1739,6 +1894,7 @@ export class DomScreens {
 
     if (!drag.started && Math.hypot(dx, dy) > 6) {
       drag.started = true;
+      this.hideShopTooltip();
       sound.playPick();
       const srcRect = drag.sourceEl.getBoundingClientRect();
       drag.sourceEl.classList.add('dragging-source');
@@ -1855,6 +2011,9 @@ export class DomScreens {
     if (!run) return;
 
     const els = document.elementsFromPoint(x, y);
+    const slot = els.find(el => el instanceof HTMLElement && el.matches('.grid-cell,.bench-cell'));
+    if (slot instanceof HTMLElement) this.previewPlacement(slot, dragged);
+    else this.clearPreview();
     for (const el of els) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.dataset.sellZone) {
@@ -1921,24 +2080,23 @@ export class DomScreens {
     for (const el of els) {
       if (!(el instanceof HTMLElement)) continue;
       if (el.dataset.sellZone) {
-        const refund = getSellPrice(drag.item.investedGold);
         const res = this.store.sellItem(drag.uid);
         if (res.ok) {
           sound.playSell();
-          this.showToast(`${t('toastSold')} +${refund}g`);
         } else {
           this.showToast(t('toastCantSellLast'));
         }
         return;
       }
       if (el.dataset.gridCol !== undefined || el.dataset.benchIdx !== undefined) {
-        this.placeItem(drag.uid, el);
+        this.placeItem(drag.item, el);
         return;
       }
     }
   }
 
-  private placeItem(uid: string, slot: HTMLElement): void {
+  private placeItem(source: PlacedItem, slot: HTMLElement): void {
+    const { uid } = source;
     const { gridCol, gridRow, benchIdx } = slot.dataset;
     const res = benchIdx === undefined
       ? this.store.dropOnGridCell(uid, Number(gridCol), Number(gridRow))
@@ -1959,7 +2117,7 @@ export class DomScreens {
       this.callbacks.onTrackGoal?.('first_merge', mergedLevel, 'first_merge');
       this.callbacks.onTrackGoal?.('item_merge', mergedLevel);
     } else if (res.changed !== false) {
-      sound.playDrop();
+      sound.playDrop(source.defId);
     }
   }
 
@@ -1969,10 +2127,13 @@ export class DomScreens {
     const selector = '.grid-cell, .bench-cell';
     const slots = Array.from(this.root.querySelectorAll<HTMLElement>(selector));
     let source: HTMLElement | null = null;
+    let held: PlacedItem | null = null;
     const reset = () => {
       source?.classList.remove('key-source');
       source = null;
+      held = null;
       this.clearMergeCandidates();
+      this.clearPreview();
     };
     const screen = this.root.querySelector('.prep-screen')!;
     screen.addEventListener('pointerdown', reset);
@@ -1993,6 +2154,7 @@ export class DomScreens {
       slot.setAttribute('aria-label', item ? `${label} · ${tItemName(item.defId)} L${item.level}` : label);
       slot.setAttribute('aria-description', t('moveHelp'));
       slot.addEventListener('focus', () => {
+        if (held) this.previewPlacement(slot, held);
         for (const other of slots) other.tabIndex = other === slot ? 0 : -1;
       });
       slot.addEventListener('keydown', e => {
@@ -2010,16 +2172,14 @@ export class DomScreens {
           if (e.repeat) return;
           if (!source && item) {
             source = slot;
+            held = item;
             source.classList.add('key-source');
             this.markMergeCandidates(item);
             sound.playPick();
           } else if (source) {
-            const from = source.dataset;
-            const picked = from.benchIdx === undefined
-              ? getItemAt(run.items, Number(from.gridCol), Number(from.gridRow))
-              : run.bench[Number(from.benchIdx)];
+            const picked = held;
             reset();
-            if (picked && picked.uid !== item?.uid) this.placeItem(picked.uid, slot);
+            if (picked && picked.uid !== item?.uid) this.placeItem(picked, slot);
             this.root.querySelectorAll<HTMLElement>(selector)[index]?.focus();
           }
         }

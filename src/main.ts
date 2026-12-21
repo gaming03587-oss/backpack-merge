@@ -24,6 +24,7 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener(
   'keydown',
   (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'range') return;
     if (e.code === 'Space') {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -131,11 +132,24 @@ async function bootstrap(): Promise<void> {
   let godMode = false;
   let lastFrameTime = performance.now();
 
+  let frame: number | null = null;
+  function scheduleBattle(): void {
+    if (frame === null && !isPaused && currentSim && store.screen === 'BATTLE') {
+      frame = requestAnimationFrame(loop);
+    }
+  }
+
   platform.onPauseChange((paused) => {
     isPaused = paused;
     sound.setSystemMuted(isPaused || sdkMuted);
-    if (!paused) {
+    document.documentElement.classList.toggle('game-paused', paused);
+    if (paused) {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+    } else {
       lastFrameTime = performance.now();
+      if (currentSim) renderer.resize();
+      scheduleBattle();
     }
   });
 
@@ -180,6 +194,8 @@ async function bootstrap(): Promise<void> {
         sound.playBossHorn();
       }
       canvas.classList.add('visible');
+      lastFrameTime = performance.now();
+      scheduleBattle();
     },
     onToggleSpeed: () => {
       store.toggleSpeed();
@@ -419,8 +435,9 @@ async function bootstrap(): Promise<void> {
   }
 
   // Главный цикл requestAnimationFrame (активен для Canvas-автобоя)
-  const loop = (now: number) => {
-    const rawDt = Math.min((now - lastFrameTime) / 1000, 0.1);
+  function loop(now: number): void {
+    frame = null;
+    const rawDt = Math.max(0, Math.min((now - lastFrameTime) / 1000, 0.1));
     lastFrameTime = now;
 
     if (!isPaused && store.screen === 'BATTLE' && currentSim) {
@@ -499,10 +516,8 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    requestAnimationFrame(loop);
-  };
-
-  requestAnimationFrame(loop);
+    scheduleBattle();
+  }
 }
 
 void bootstrap().catch((err) => {

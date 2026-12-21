@@ -2,7 +2,34 @@ import type { ItemId } from '../types';
 
 const MUTE_KEY = 'backpack_merge_muted';
 
+export type AudioChannel = 'music' | 'effects';
+
 class SoundEngine {
+  private levels = { music: 100, effects: 100 };
+  private buses: Partial<Record<AudioChannel, GainNode>> = {};
+
+  public volume(channel: AudioChannel): number {
+    return this.levels[channel];
+  }
+
+  public setVolume(channel: AudioChannel, value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.levels[channel] = Math.max(0, Math.min(100, Math.round(value)));
+    try {
+      localStorage.setItem('backpack_merge_' + channel, String(this.levels[channel]));
+    } catch { /* Session-only settings if storage is unavailable. */ }
+    this.updateVolume();
+    if (this.levels.music === 0) this.stopAmbienceTimer();
+    else this.scheduleAmbience();
+  }
+
+  private updateVolume(): void {
+    if (!this.ctx) return;
+    for (const channel of ['music', 'effects'] as const) {
+      const level = this.userMuted ? 0 : this.levels[channel] / 100;
+      this.buses[channel]?.gain.setTargetAtTime(level, this.ctx.currentTime, 0.015);
+    }
+  }
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private userMuted = false;
@@ -13,6 +40,10 @@ class SoundEngine {
   constructor() {
     try {
       this.userMuted = localStorage.getItem(MUTE_KEY) === '1';
+      for (const key of ['music', 'effects'] as const) {
+        const value = Number(localStorage.getItem('backpack_merge_' + key) ?? 100);
+        if (value >= 0 && value <= 100) this.levels[key] = value;
+      }
     } catch {
       this.userMuted = false;
     }
@@ -24,6 +55,7 @@ class SoundEngine {
 
   public toggleMute(): boolean {
     this.userMuted = !this.userMuted;
+    this.updateVolume();
     try {
       localStorage.setItem(MUTE_KEY, this.userMuted ? '1' : '0');
     } catch {
@@ -89,6 +121,7 @@ class SoundEngine {
 
   private scheduleAmbience(): void {
     if (
+      this.levels.music === 0 || !this.ctx ||
       this.ambienceTimer !== null ||
       this.ambienceMode === 'none' ||
       this.userMuted ||
@@ -105,20 +138,20 @@ class SoundEngine {
         if (this.ambienceMode === 'battle') {
           // Rhythmic war-drum pulse + low battle brass drone on downbeats
           const accent = step % 4 === 0;
-          this.tone(accent ? 76 : 62, accent ? 0.2 : 0.12, 'sine', accent ? 0.042 : 0.024, 0, 38);
+          this.tone(accent ? 76 : 62, accent ? 0.2 : 0.12, 'sine', accent ? 0.042 : 0.024, 0, 38, 'music');
           if (accent) {
-            this.noise(0.06, 'lowpass', 360, 0.022);
+            this.noise(0.06, 'lowpass', 360, 0.022, 0, 1.2, 'music');
           } else if (step % 4 === 2) {
-            this.noise(0.035, 'bandpass', 1200, 0.014, 0, 2);
+            this.noise(0.035, 'bandpass', 1200, 0.014, 0, 2, 'music');
           }
         } else {
           // Medieval tavern lute / harp arpeggio in D Dorian
           const motif = [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66];
           const root = step % 8 < 4 ? 146.83 : 130.81;
           const note = motif[step % motif.length];
-          this.tone(note, 0.65, 'triangle', 0.022, 0, note * 0.996);
+          this.tone(note, 0.65, 'triangle', 0.022, 0, note * 0.996, 'music');
           if (step % 2 === 0) {
-            this.tone(root, 0.9, 'sine', 0.018, 0.02, root * 0.998);
+            this.tone(root, 0.9, 'sine', 0.018, 0.02, root * 0.998, 'music');
           }
         }
       }
@@ -136,6 +169,13 @@ class SoundEngine {
       if (AudioCtx) {
         try {
           this.ctx = new AudioCtx();
+          for (const channel of ['music', 'effects'] as const) {
+            const bus = this.ctx.createGain();
+            bus.gain.value = this.levels[channel] / 100;
+            bus.connect(this.ctx.destination);
+            this.buses[channel] = bus;
+          }
+          this.scheduleAmbience();
         } catch {
           this.ctx = null;
           return;
@@ -179,6 +219,7 @@ class SoundEngine {
     volume = 0.11,
     delay = 0,
     freqEnd?: number,
+    channel: AudioChannel = 'effects',
   ): void {
     if (!this.canPlay || !this.ctx) return;
     const now = this.ctx.currentTime + delay;
@@ -196,7 +237,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.buses[channel]!);
     osc.onended = () => {
       osc.disconnect();
       gain.disconnect();
@@ -212,6 +253,7 @@ class SoundEngine {
     volume = 0.08,
     delay = 0,
     q = 1.2,
+    channel: AudioChannel = 'effects',
   ): void {
     if (!this.canPlay || !this.ctx) return;
     const buf = this.getNoiseBuffer();
@@ -233,7 +275,7 @@ class SoundEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.buses[channel]!);
     src.onended = () => {
       src.disconnect();
       filter.disconnect();
@@ -254,8 +296,19 @@ class SoundEngine {
     this.tone(this.jitter(320, 0.05), 0.045, 'sine', 0.07, 0, 440);
   }
 
-  public playDrop(): void {
+  public playDrop(item?: ItemId): void {
     this.unlock();
+    if (item === 'bow' || item === 'shield') {
+      this.tone(this.jitter(215), 0.09, 'triangle', 0.08, 0, 105);
+      this.noise(0.055, 'lowpass', 940, 0.055);
+      return;
+    }
+    if (item && ['poison_staff', 'power_rune', 'fire_orb', 'flame_blade', 'venom_fang', 'aegis', 'potion', 'blood_elixir', 'vamp_fang'].includes(item)) {
+      this.tone(660, 0.14, 'sine', 0.048);
+      this.tone(990, 0.19, 'sine', 0.035, 0.035);
+      return;
+    }
+    this.tone(this.jitter(1380), 0.103, 'sine', 0.035);
     this.tone(this.jitter(260, 0.05), 0.055, 'triangle', 0.08, 0, 175);
     this.noise(0.035, 'lowpass', 700, 0.04);
   }

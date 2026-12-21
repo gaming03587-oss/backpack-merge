@@ -371,7 +371,15 @@ export class GamePushPlatform {
       this.syncPaused();
     });
 
+    window.addEventListener('pageshow', () => {
+      this.hiddenPaused = document.hidden;
+      if (document.hasFocus()) this.blurPaused = false;
+      this.syncPaused();
+    });
+
     window.addEventListener('pagehide', () => {
+      this.hiddenPaused = true;
+      this.syncPaused();
       this.flushCloudSave();
     });
 

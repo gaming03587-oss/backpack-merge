@@ -503,7 +503,7 @@ export class BattleCanvasRenderer {
     const floorY = h * 0.56;
     const biome = getBiomeForWave(sim.wave);
     this.drawBackdrop(ctx, biome.id, w, h, floorY, this.animTime);
-    this.drawAmbientMotes(ctx, biome.id, w, h, this.animTime);
+    if (!this.prefersReducedMotion()) this.drawAmbientMotes(ctx, biome.id, w, h, this.animTime);
 
     const fighterScale = Math.max(0.76, Math.min(1.18, Math.min(w / 520, h / 460)));
     // Smooth entrance slide-in during the opening 0.34s
@@ -900,6 +900,20 @@ export class BattleCanvasRenderer {
       const dy = (h - dh) * 0.58;
       ctx.drawImage(img, dx, dy, dw, dh);
 
+      const time = this.prefersReducedMotion() ? 0 : elapsed;
+      if (biome === 'tavern') {
+        // Anchor the glow to the fireplace even when the background is cropped.
+        const x = dx + dw * 0.815;
+        const y = dy + dh * 0.48;
+        const r = dh * 0.2;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const intensity = 0.17 + Math.sin(time * 4.1) * 0.04 + Math.sin(time * 9.3) * 0.018;
+        glow.addColorStop(0, `rgba(255,154,56,${intensity})`);
+        glow.addColorStop(1, 'rgba(255,116,22,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+
       // Horizon haze band separates fighters cleanly from detailed painted backdrops
       const hazeColor =
         biome === 'tavern'
@@ -911,7 +925,8 @@ export class BattleCanvasRenderer {
               : 'rgba(255, 130, 70, 0.18)';
       const haze = ctx.createLinearGradient(0, floorY - 120, 0, floorY + 28);
       haze.addColorStop(0, 'rgba(0,0,0,0)');
-      haze.addColorStop(0.55, hazeColor);
+      const drift = biome === 'forest' || biome === 'crypt' ? 0.1 * Math.sin(time * 0.46) : 0;
+      haze.addColorStop(0.55 + drift, hazeColor);
       haze.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = haze;
       ctx.fillRect(0, floorY - 120, w, 148);
