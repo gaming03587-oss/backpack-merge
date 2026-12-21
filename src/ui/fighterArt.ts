@@ -62,6 +62,7 @@ interface RigPose {
 }
 
 interface FighterSpec {
+  heroClass?: HeroClassId;
   id: 'hero' | 'goblin' | 'skeleton' | 'brute' | 'demon' | 'goblin_boss' | 'crypt_boss' | 'forest_boss' | 'citadel_boss';
   torsoW: number;
   torsoH: number;
@@ -115,6 +116,7 @@ function getSpec(
     if (heroClass === 'rogue') {
       return {
         id: 'hero',
+        heroClass,
         torsoW: 30,
         torsoH: 36,
         legLen: 16,
@@ -138,6 +140,7 @@ function getSpec(
     if (heroClass === 'alchemist') {
       return {
         id: 'hero',
+        heroClass,
         torsoW: 32,
         torsoH: 38,
         legLen: 15,
@@ -701,7 +704,82 @@ function drawHead(ctx: CanvasRenderingContext2D, spec: FighterSpec, animTime: nu
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.2;
 
-  if (spec.id === 'hero') {
+  if (spec.heroClass === 'rogue') {
+    // Layer the hood over the collar and keep the eye slit facing the opponent.
+    ctx.fillStyle = spec.torsoTop;
+    ctx.beginPath();
+    ctx.moveTo(-19, 12);
+    ctx.quadraticCurveTo(-20, -16, 1, -22);
+    ctx.quadraticCurveTo(20, -15, 18, 12);
+    ctx.lineTo(-2, 17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#111a21';
+    ctx.strokeStyle = '#62c89a';
+    ctx.beginPath();
+    ctx.moveTo(6, -13);
+    ctx.quadraticCurveTo(17, -6, 16, 9);
+    ctx.lineTo(-9, 10);
+    ctx.quadraticCurveTo(-9, -5, 6, -13);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = spec.eyeColor;
+    ctx.fillRect(-3, -2, 6, 3);
+    ctx.fillRect(9, -2, 5, 3);
+    ctx.fillStyle = '#30505c';
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(-10, 7);
+    ctx.lineTo(6, 3);
+    ctx.lineTo(17, 7);
+    ctx.lineTo(7, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (spec.heroClass === 'alchemist') {
+    ctx.fillStyle = spec.skin;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e5dcff';
+    ctx.beginPath();
+    ctx.moveTo(-14, 8);
+    ctx.lineTo(-22, -9);
+    ctx.lineTo(-14, -8);
+    ctx.lineTo(-18, -21);
+    ctx.lineTo(-6, -16);
+    ctx.lineTo(-2, -26);
+    ctx.lineTo(6, -17);
+    ctx.lineTo(16, -22);
+    ctx.lineTo(13, -12);
+    ctx.lineTo(21, -13);
+    ctx.lineTo(15, -5);
+    ctx.lineTo(-5, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-10, 5);
+    ctx.lineTo(6, 9);
+    ctx.lineTo(15, 6);
+    ctx.lineTo(6, 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#f2b555';
+    ctx.lineWidth = 2.5;
+    for (const x of [-1, 12]) {
+      ctx.fillStyle = '#62358d';
+      ctx.beginPath();
+      ctx.arc(x, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f3dbff';
+      ctx.fillRect(x - 3, -3, 3, 3);
+    }
+  } else if (spec.id === 'hero') {
     // Plume
     const pw = Math.sin(animTime * 6.5) * 3.5;
     ctx.fillStyle = '#c4352d';

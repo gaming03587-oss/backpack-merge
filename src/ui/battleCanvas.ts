@@ -1,6 +1,6 @@
 import { sound } from '../audio/sound';
 import { getBiomeForWave, type BiomeId } from '../config/biomes';
-import { t, tEnemyName } from '../i18n';
+import { t, tEnemyName, tHeroName } from '../i18n';
 import { FATIGUE_START_SECONDS, type BattleSimulation } from '../systems/battleEngine';
 import type { BattleEvent } from '../types';
 import { drawBiomeBackdrop, roundRectPath } from './biomeBackdrops';
@@ -609,7 +609,7 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
-    this.drawStatusPanel(ctx, w * 0.28, baseY + 38, barW, t('hero'), sim.player, this.playerGhostHp, false, null);
+    this.drawStatusPanel(ctx, w * 0.28, baseY + 38, barW, tHeroName(sim.heroClass), sim.player, this.playerGhostHp, false, null);
     this.drawStatusPanel(ctx, w * 0.72, baseY + 38, barW, localizedEnemy, sim.enemy, this.enemyGhostHp, sim.isBoss, enemyCdRatio);
 
     // Elapsed clock & Fatigue with crisp dark pill backdrop

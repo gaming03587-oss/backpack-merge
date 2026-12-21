@@ -1,4 +1,5 @@
-import { formatLoopNumeral, getBiomeForWave, getLoopNumber, type BiomeId } from '../config/biomes';
+import { heroPortrait } from './heroPortrait';
+import { WAVES_PER_BIOME, formatLoopNumeral, getBiomeForWave, getLoopNumber, type BiomeId } from '../config/biomes';
 import { sound } from '../audio/sound';
 import {
   BENCH_MAX_SLOTS,
@@ -56,6 +57,19 @@ import {
 } from '../systems/grid';
 import type { HeroClassId, IapProductId, ItemId, ModifierId, PlacedItem } from '../types';
 import { getItemArtSvg } from './itemArt';
+
+const upgradeIcons = {
+  max_hp: 'heart', start_gold: 'coin', dmg_mult: 'swords', def_mult: 'shield_hp', lucky_shop: 'pouch',
+} as const;
+
+function waveTrail(wave: number): string {
+  const current = (wave - 1) % WAVES_PER_BIOME;
+  const nodes = Array.from({ length: WAVES_PER_BIOME }, (_, i) => {
+    const state = i < current ? 'cleared' : i === current ? 'current' : 'next';
+    return `<span class="${state}">${i === WAVES_PER_BIOME - 1 ? uiIcon('crown') : ''}</span>`;
+  });
+  return `<div class="wave-trail" role="img" aria-label="${t('boss')} · ${t('wave')} ${wave - current + WAVES_PER_BIOME - 1}">${nodes.join('')}</div>`;
+}
 
 const MIN_ITEM_COST = Math.min(...Object.values(ITEMS).map((i) => i.shopCost));
 
@@ -423,6 +437,7 @@ export class DomScreens {
       const pct = Math.round((lvl / def.maxLevel) * 100);
       return `
         <div class="upgrade-row${isMax ? ' is-max' : ''}">
+          <span class="upgrade-emblem" aria-hidden="true">${uiIcon(upgradeIcons[id], true)}</span>
           <div class="upgrade-info">
             <div class="upgrade-name">
               <span>${tUpgradeName(id)}</span>
@@ -443,12 +458,12 @@ export class DomScreens {
       const hdef = HERO_CLASSES[hid];
       const active = hid === selectedHero ? ' is-selected' : '';
       return `
-        <button type="button" class="hero-card${active}" data-select-hero="${hid}" style="--hero-accent:${hdef.accentColor}">
+        <button type="button" class="hero-card${active}" aria-pressed="${hid === selectedHero}" data-select-hero="${hid}" style="--hero-accent:${hdef.accentColor}">
+          ${heroPortrait(hid)}
           <div class="hero-card-head">
             <span class="hero-card-name">${tHeroName(hid)}</span>
             <span class="hero-card-title">${tHeroTitle(hid)}</span>
           </div>
-          <div class="hero-card-perk">${tHeroPerk(hid)}</div>
         </button>
       `;
     }).join('');
@@ -490,6 +505,10 @@ export class DomScreens {
             <div class="hero-picker" aria-label="${t('heroSelectLabel')}">
               <div class="hero-picker-label">${t('heroSelectLabel')}</div>
               <div class="hero-picker-grid">${heroCardsHtml}</div>
+              <div class="hero-loadout" aria-live="polite">
+                <span class="starter-items" aria-hidden="true">${HERO_CLASSES[selectedHero].startItems.map(item => getItemSvg(item.defId)).join('')}</span>
+                <span>${tHeroPerk(selectedHero)}</span>
+              </div>
             </div>
 
             <div class="menu-actions">
@@ -953,7 +972,7 @@ export class DomScreens {
               ? './assets/bg/citadel.jpg'
               : null;
     const prepBgStyle = prepBgUrl
-      ? ` style="background-image: linear-gradient(180deg, rgba(14,10,7,0.78) 0%, rgba(14,10,7,0.88) 100%), url('${prepBgUrl}'); background-size: cover; background-position: center;"`
+      ? ` style="background-image: linear-gradient(180deg, rgba(14,10,7,0.46) 0%, rgba(14,10,7,0.76) 100%), url('${prepBgUrl}'); background-size: cover; background-position: center;"`
       : '';
 
     const hasPrepModal = Boolean(
@@ -996,7 +1015,7 @@ export class DomScreens {
 
     this.root.innerHTML = `
       <div class="prep-backdrop"${prepBgStyle}>
-      <div class="prep-screen">
+      <div class="prep-screen" style="--biome:${biome.accentColor}">
         <header class="prep-header"${prepInertAttr}>
           <div class="prep-header-left">
             <span class="wave-heading ${enemy.isBoss ? 'is-boss' : ''}">
@@ -1005,10 +1024,12 @@ export class DomScreens {
             </span>
             <span class="biome-tag">${tBiomeName(biome.id)} · ${t('loopLabel')} ${loopNum}</span>
             <div class="hero-vitals">
+              ${heroPortrait(getHeroClass(run.heroClass).id)}
               <span class="vitals-hearts">${heartsHtml}</span>
               <span class="vitals-hp">${uiIcon('shield_hp')} ${playerMaxHp} ${t('hpShort')}</span>
             </div>
           </div>
+          ${waveTrail(run.wave)}
           <div class="prep-header-right">
             <button class="btn btn-ghost btn-recipes" data-action="open-recipes">✦ ${t('recipesBtn')}</button>
             ${this.renderUtilityButtons()}
@@ -1051,6 +1072,7 @@ export class DomScreens {
                   <span class="foe-stat-gold">+${enemy.goldReward + modGoldBonus}g</span>
                 </span>
               </div>
+              ${waveTrail(run.wave)}
             </div>
 
             <section class="shop-panel${tutShopLit}">

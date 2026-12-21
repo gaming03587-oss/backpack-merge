@@ -1,4 +1,5 @@
 import './style.css';
+import './ui/theme.css';
 import { sound } from './audio/sound';
 import { formatLoopNumeral } from './config/biomes';
 import { IAP_PRODUCTS } from './config/iap';
