@@ -109,6 +109,10 @@ export class BattleCanvasRenderer {
     const parent = this.canvas.parentElement;
     const rect = parent ? parent.getBoundingClientRect() : { width: 640, height: 480 };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.width !== Math.floor(rect.width) || this.height !== Math.floor(rect.height)) {
+      // These short-lived effects use screen coordinates from the previous viewport.
+      this.floats.length = this.effects.length = this.particles.length = 0;
+    }
     this.width = Math.max(1, Math.floor(rect.width));
     this.height = Math.max(1, Math.floor(rect.height));
     this.canvas.width = Math.floor(this.width * dpr);
@@ -150,7 +154,6 @@ export class BattleCanvasRenderer {
     for (const ev of events) {
       const targetX = ev.target === 'player' ? px : ex;
       const jitterX = (Math.random() - 0.5) * 32;
-      const jitterY = (Math.random() - 0.5) * 18;
 
       if (ev.type === 'damage' || ev.type === 'crit') {
         const isCrit = ev.type === 'crit';
@@ -205,9 +208,8 @@ export class BattleCanvasRenderer {
             this.shakeMag = Math.max(this.shakeMag, 2.0);
           }
         }
-        this.floats.push({
+        this.showNumber({
           x: targetX + jitterX,
-          y: cy - 36 + jitterY,
           vy: isCrit ? -66 : -46,
           text: fullyBlocked
             ? t('blockedLabel')
@@ -238,9 +240,8 @@ export class BattleCanvasRenderer {
           maxLife: 0.34,
           seed: Math.random(),
         });
-        this.floats.push({
+        this.showNumber({
           x: px + jitterX,
-          y: cy - 42 + jitterY,
           vy: -38,
           text: `+${ev.amount} ${t('armorLabel')}`,
           color: '#84b2e0',
@@ -260,9 +261,8 @@ export class BattleCanvasRenderer {
           maxLife: 0.45,
           seed: Math.random(),
         });
-        this.floats.push({
+        this.showNumber({
           x: px + jitterX,
-          y: cy - 46 + jitterY,
           vy: -42,
           text: `+${ev.amount} ${t('hpShort')}`,
           color: '#72c481',
@@ -284,9 +284,8 @@ export class BattleCanvasRenderer {
           maxLife: 0.26,
           seed: Math.random(),
         });
-        this.floats.push({
+        this.showNumber({
           x: ex + jitterX,
-          y: cy - 50 + jitterY,
           vy: -36,
           text: `+${ev.amount} ${t('poisonLabel')}`,
           color: '#76cf7e',
@@ -296,9 +295,8 @@ export class BattleCanvasRenderer {
         });
       } else if (ev.type === 'poison_tick') {
         sound.playPoisonTick();
-        this.floats.push({
+        this.showNumber({
           x: targetX + jitterX,
-          y: cy - 26 + jitterY,
           vy: -36,
           text: `-${ev.amount}`,
           color: '#5ec467',
@@ -307,9 +305,8 @@ export class BattleCanvasRenderer {
           maxLife: 0.8,
         });
       } else if (ev.type === 'fatigue') {
-        this.floats.push({
+        this.showNumber({
           x: targetX + jitterX,
-          y: cy - 60,
           vy: -32,
           text: `-${ev.amount}`,
           color: '#c285e8',
@@ -319,6 +316,33 @@ export class BattleCanvasRenderer {
         });
       }
     }
+  }
+
+  // Keep consecutive hits readable without hiding the newest value behind an older one.
+  private showNumber(next: Omit<FloatingText, 'y'>): void {
+    const sameSide = (value: FloatingText) => (value.x < this.width / 2) === (next.x < this.width / 2);
+    const previous = this.floats.find(value =>
+      sameSide(value) && value.color === next.color && value.maxLife - value.life < 0.1);
+    if (previous) {
+      const first = previous.text.match(/^[+-](\d+)/);
+      const second = next.text.match(/^[+-](\d+)/);
+      if (first && second) {
+        previous.text = previous.text.replace(/\d+/, String(Number(first[1]) + Number(second[1])));
+        return;
+      }
+      if (previous.text === next.text) return;
+    }
+    const spacing = this.height < 400 ? 23 : 30;
+    const incoming = { ...next, y: this.height * 0.56 - 78 };
+    let lastY = incoming.y;
+    for (let i = this.floats.length - 1; i >= 0; i--) {
+      const other = this.floats[i];
+      if (!sameSide(other)) continue;
+      other.y = Math.min(other.y, lastY - spacing);
+      if (other.y < 68) this.floats.splice(i, 1);
+      else lastY = other.y;
+    }
+    this.floats.push(incoming);
   }
 
   private spawnWeaponEffect(
@@ -609,8 +633,9 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
-    this.drawStatusPanel(ctx, w * 0.28, baseY + 38, barW, tHeroName(sim.heroClass), sim.player, this.playerGhostHp, false, null);
-    this.drawStatusPanel(ctx, w * 0.72, baseY + 38, barW, localizedEnemy, sim.enemy, this.enemyGhostHp, sim.isBoss, enemyCdRatio);
+    const statusY = baseY + (h <= 500 ? 21 : 38);
+    this.drawStatusPanel(ctx, w * 0.28, statusY, barW, tHeroName(sim.heroClass), sim.player, this.playerGhostHp, false, null);
+    this.drawStatusPanel(ctx, w * 0.72, statusY, barW, localizedEnemy, sim.enemy, this.enemyGhostHp, sim.isBoss, enemyCdRatio);
 
     // Elapsed clock & Fatigue with crisp dark pill backdrop
     ctx.font = '700 12px "Segoe UI", sans-serif';
@@ -619,7 +644,7 @@ export class BattleCanvasRenderer {
     const fatigueLabel = isFatigue ? ` · ${t('fatigue').toUpperCase()}` : '';
     const clockText = `${sim.elapsed.toFixed(1)}${t('sec')}${fatigueLabel}`;
     const clockW = Math.max(54, ctx.measureText(clockText).width + 20);
-    const clockY = floorY - 124;
+    const clockY = Math.max(62, floorY - 124);
     ctx.save();
     ctx.fillStyle = 'rgba(14, 10, 7, 0.72)';
     ctx.strokeStyle = isFatigue ? 'rgba(210, 142, 240, 0.65)' : 'rgba(255, 224, 170, 0.22)';

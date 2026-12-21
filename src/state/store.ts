@@ -555,6 +555,7 @@ export class GameStore {
   }
 
   public startBattle(): boolean {
+    if (this.tutorialStep !== null) return false;
     const run = this.save.activeRun;
     if (!run) return false;
     if (run.items.length === 0) return false;

@@ -1,3 +1,4 @@
+import { getEnemyArchetype } from './fighterArt';
 import { heroPortrait } from './heroPortrait';
 import { WAVES_PER_BIOME, formatLoopNumeral, getBiomeForWave, getLoopNumber, type BiomeId } from '../config/biomes';
 import { sound } from '../audio/sound';
@@ -74,26 +75,7 @@ function waveTrail(wave: number): string {
 const MIN_ITEM_COST = Math.min(...Object.values(ITEMS).map((i) => i.shopCost));
 
 function getPrepFoeSvg(biome: BiomeId, isBoss: boolean, wave: number): string {
-  const slot = (Math.max(1, wave) - 1) % 5;
-  const arch =
-    biome === 'tavern'
-      ? slot === 1 || slot === 3
-        ? 'brute'
-        : 'goblin'
-      : biome === 'crypt'
-        ? slot === 2
-          ? 'demon'
-          : 'skeleton'
-        : biome === 'forest'
-          ? slot === 1
-            ? 'brute'
-            : slot === 2
-              ? 'demon'
-              : 'goblin'
-          : slot === 1 || slot === 3
-            ? 'brute'
-            : 'demon';
-
+  const arch = getEnemyArchetype(biome, wave);
   const bg =
     biome === 'tavern'
       ? '#2f2217'
@@ -108,7 +90,26 @@ function getPrepFoeSvg(biome: BiomeId, isBoss: boolean, wave: number): string {
     : '';
 
   let silhouette = '';
-  if (arch === 'skeleton') {
+  if (isBoss && biome === 'forest') {
+    silhouette = `
+      <path d="M10 39Q13 24 22 24T34 39" fill="#236244" stroke="#0a160d" stroke-width="2"/>
+      <path d="M16 19L7 6M11 12L14 6M28 19L37 6M33 12L30 6" fill="none" stroke="#decc9b" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="22" cy="23" r="11" fill="#143624" stroke="#0a160d" stroke-width="1.8"/>
+      <path d="M14 21Q22 12 30 21L25 31H19Z" fill="#e8e0cc" stroke="#0a160d" stroke-width="1.6"/>
+      <path d="M17 22L20 24M27 22L24 24" stroke="#17662b" stroke-width="3" stroke-linecap="round"/>
+      <path d="M17 22L20 24M27 22L24 24" stroke="#83ff83" stroke-width="1.4"/>
+    `;
+  } else if (isBoss && (biome === 'crypt' || biome === 'citadel')) {
+    const frost = biome === 'crypt';
+    const trim = frost ? '#92bfda' : '#f6ac40';
+    silhouette = `
+      <path d="M6 39L9 28L22 24L35 28L38 39" fill="${frost ? '#29415f' : '#70202a'}" stroke="#160d07" stroke-width="2"/>
+      <path d="M16 18Q6 16 7 6L17 14H27L37 6Q38 16 28 18" fill="${trim}" stroke="#160d07" stroke-width="1.5"/>
+      <path d="M11 17L22 12L33 17L30 28L22 33L14 28Z" fill="${frost ? '#3a536b' : '#3d1c23'}" stroke="#100b09" stroke-width="2"/>
+      <path d="M14 20L20 22M30 20L24 22" stroke="${frost ? '#63f2ff' : '#ffaa2b'}" stroke-width="2.6"/>
+      <path d="M22 26L26 32L22 38L18 32Z" fill="${trim}" stroke="#160d07" stroke-width="1.5"/>
+    `;
+  } else if (arch === 'skeleton') {
     silhouette = `
       <path d="M13 39c1-7 4-11 9-11s8 4 9 11" fill="#2c3947" stroke="#160d07" stroke-width="1.6"/>
       <path d="M14 20c0-5.5 3.6-9 8-9s8 3.5 8 9c0 3-1.4 5-2.6 5.8V29h-10.8v-3.2C15.4 25 14 23 14 20z" fill="#d8e0e6" stroke="#160d07" stroke-width="1.6" stroke-linejoin="round"/>
@@ -326,8 +327,7 @@ export class DomScreens {
     } else if (this.store.screen === 'PREP') {
       if (this.recipesOpen) {
         sound.playClick();
-        this.recipesOpen = false;
-        this.render();
+        this.closeRecipes();
       } else if (this.store.tutorialStep !== null) {
         sound.playClick();
         this.store.skipTutorial();
@@ -514,10 +514,12 @@ export class DomScreens {
             <div class="menu-actions">
               ${
                 activeRun
-                  ? `<button class="btn btn-brass btn-cta" data-action="continue">${t('continueRun')} · ${t('wave')} ${activeRun.wave}</button>`
+                  ? `<button class="btn btn-primary btn-cta resume-run" data-action="continue">${t('continueRun')}
+                       <small>${tHeroName(getHeroClass(activeRun.heroClass).id)} · ${t('wave')} ${activeRun.wave}</small>
+                     </button>`
                   : ''
               }
-              <button class="btn btn-primary btn-cta" data-action="new-run">${uiIcon('swords')} ${t('newRun')}</button>
+              <button class="btn ${activeRun ? 'btn-ghost' : 'btn-primary'} btn-cta" data-action="new-run">${uiIcon('swords')} ${t(activeRun ? 'freshRun' : 'newRun')}</button>
             </div>
           </div>
 
@@ -533,6 +535,15 @@ export class DomScreens {
             <div class="upgrade-list">${upgradesHtml}</div>
           </section>
         </div>
+        ${activeRun ? `
+          <dialog class="restart-dialog" aria-labelledby="restart-title" aria-describedby="restart-warning">
+            <form method="dialog" class="result-card">
+              <h2 id="restart-title">${t('replaceTitle')}</h2>
+              <p id="restart-warning">${tHeroName(getHeroClass(activeRun.heroClass).id)} · ${t('wave')} ${activeRun.wave}<br>${t('replaceWarning')}</p>
+              <button autofocus class="btn btn-brass" value="cancel">${t('cancelRun')}</button>
+              <button class="btn btn-ghost" value="replace">${t('freshRun')} · ${tHeroName(selectedHero)}</button>
+            </form>
+          </dialog>` : ''}
         ${this.renderLeaderboardModalHtml()}
         ${this.renderIapModalHtml()}
       </div>
@@ -624,7 +635,19 @@ export class DomScreens {
     });
     this.root.querySelector('[data-action="new-run"]')?.addEventListener('click', () => {
       sound.playClick();
-      this.callbacks.onStartNewRun();
+      const dialog = this.root.querySelector<HTMLDialogElement>('.restart-dialog');
+      if (!dialog) {
+        if (!this.store.save.activeRun) this.callbacks.onStartNewRun();
+        else this.render();
+        return;
+      }
+      dialog.returnValue = '';
+      dialog.addEventListener('close', () => {
+        if (dialog.isConnected && dialog.returnValue === 'replace' && activeRun === this.store.save.activeRun) {
+          this.callbacks.onStartNewRun();
+        }
+      }, { once: true });
+      dialog.showModal();
     });
     this.root.querySelector('[data-action="continue"]')?.addEventListener('click', () => {
       sound.playClick();
@@ -891,7 +914,7 @@ export class DomScreens {
               <div class="shop-card-name">${tItemName(slot.defId)}${lvTag}</div>
               <div class="shop-card-price">${uiIcon('coin')} ${def.shopCost}g</div>
             </button>
-            <button class="shop-lock-btn${isLocked ? ' is-locked' : ''}" data-lock-slot="${idx}" aria-label="Lock" aria-pressed="${isLocked}">
+            <button class="shop-lock-btn${isLocked ? ' is-locked' : ''}" data-lock-slot="${idx}" aria-label="${t('lockOffer')} · ${tItemName(slot.defId)}" aria-pressed="${isLocked}">
               ${uiIcon(isLocked ? 'lock_closed' : 'lock_open')}
             </button>
           </div>
@@ -954,10 +977,10 @@ export class DomScreens {
 
     const buildStatsHtml = `
       <div class="build-stats-bar">
-        <span class="bs-chip bs-dps">${uiIcon('swords')} ${dps.toFixed(1)}/s</span>
-        ${armPerSec > 0 ? `<span class="bs-chip bs-arm">${uiIcon('shield_hp')} ${armPerSec.toFixed(1)}/s</span>` : ''}
-        ${healPerSec > 0 ? `<span class="bs-chip bs-heal">+${healPerSec.toFixed(1)} ${t('hpShort')}/s</span>` : ''}
-        ${poisonPerSec > 0 ? `<span class="bs-chip bs-psn">+${poisonPerSec.toFixed(1)} ${t('poisonLabel')}/s</span>` : ''}
+        ${dps > 0 || !poisonPerSec ? `<span class="bs-chip bs-dps">${uiIcon('swords')} ${dps.toFixed(1)}/${t('sec')}</span>` : ''}
+        ${armPerSec > 0 ? `<span class="bs-chip bs-arm">${uiIcon('shield_hp')} ${armPerSec.toFixed(1)}/${t('sec')}</span>` : ''}
+        ${healPerSec > 0 ? `<span class="bs-chip bs-heal">+${healPerSec.toFixed(1)} ${t('hpShort')}/${t('sec')}</span>` : ''}
+        ${poisonPerSec > 0 ? `<button class="bs-chip bs-psn" data-action="poison-info" title="${t('poisonHint')}">+${poisonPerSec.toFixed(1)} ${t('poisonLabel')}/${t('sec')} ⓘ</button>` : ''}
       </div>
     `;
 
@@ -1016,7 +1039,7 @@ export class DomScreens {
     this.root.innerHTML = `
       <div class="prep-backdrop"${prepBgStyle}>
       <div class="prep-screen" style="--biome:${biome.accentColor}">
-        <header class="prep-header"${prepInertAttr}>
+        <header class="prep-header"${tutStep !== null ? ' inert' : prepInertAttr}>
           <div class="prep-header-left">
             <span class="wave-heading ${enemy.isBoss ? 'is-boss' : ''}">
               ${enemy.isBoss ? uiIcon('crown') : ''}
@@ -1075,7 +1098,7 @@ export class DomScreens {
               ${waveTrail(run.wave)}
             </div>
 
-            <section class="shop-panel${tutShopLit}">
+            <section class="shop-panel">
               <div class="shop-header">
                 <div class="shop-title-group">
                   <span class="shop-title">${t('shopTitle')}</span>
@@ -1084,7 +1107,7 @@ export class DomScreens {
                 <div class="purse-badge">${uiIcon('coin', true)} ${run.gold}g</div>
               </div>
 
-              <div class="shop-slots">${shopHtml}</div>
+              <div class="shop-slots${tutShopLit}">${shopHtml}</div>
 
               <div class="shop-actions">
                 <button class="btn btn-sm" data-action="reroll" ${run.gold < rerollCost || allSlotsLocked ? 'disabled' : ''}>
@@ -1093,7 +1116,7 @@ export class DomScreens {
                 <button class="btn btn-sm" data-action="expand" ${expandCost === null || run.gold < expandCost ? 'disabled' : ''}>
                   ${uiIcon('pack')} ${expandCost === null ? t('expandMax') : `${t('expandGrid')} ${expandCost}g`}
                 </button>
-                <button class="btn btn-primary${emptyBag ? ' btn-muted' : ''}" data-action="battle"${emptyBag ? ' aria-disabled="true"' : ''}>
+                <button class="btn btn-primary${emptyBag ? ' btn-muted' : ''}" data-action="battle"${tutStep !== null ? ' disabled' : ''}${emptyBag ? ' aria-disabled="true"' : ''}>
                   ${uiIcon('swords')} ${t('toBattle')}
                 </button>
               </div>
@@ -1109,6 +1132,8 @@ export class DomScreens {
     `;
 
     this.bindUtilityButtons();
+    this.root.querySelector('[data-action="poison-info"]')?.addEventListener('click', () => this.showToast(t('poisonHint')));
+    this.root.querySelector<HTMLElement>('[data-action="close-recipes"]')?.focus({ preventScroll: true });
     this.root.querySelector('[data-action="open-recipes"]')?.addEventListener('click', () => {
       sound.playClick();
       this.recipesOpen = true;
@@ -1116,15 +1141,13 @@ export class DomScreens {
     });
     this.root.querySelector('[data-action="close-recipes"]')?.addEventListener('click', () => {
       sound.playClick();
-      this.recipesOpen = false;
-      this.render();
+      this.closeRecipes();
     });
     const recipesOverlay = this.root.querySelector('[data-recipes-overlay]');
     recipesOverlay?.addEventListener('click', (e) => {
       if (e.target === recipesOverlay) {
         sound.playClick();
-        this.recipesOpen = false;
-        this.render();
+        this.closeRecipes();
       }
     });
     this.root.querySelector('[data-action="menu"]')?.addEventListener('click', () => {
@@ -1229,6 +1252,7 @@ export class DomScreens {
       });
     });
 
+    if (tutStep === null && !hasPrepModal) this.bindInventoryKeys(cols);
     this.root.querySelectorAll<HTMLElement>('.item-card[data-uid]').forEach((card) => {
       card.addEventListener('pointerdown', (e) => this.onCardPointerDown(e, card));
     });
@@ -1508,6 +1532,12 @@ export class DomScreens {
     }
   }
 
+  private closeRecipes(): void {
+    this.recipesOpen = false;
+    this.render();
+    this.root.querySelector<HTMLElement>('[data-action="open-recipes"]')?.focus();
+  }
+
   private renderRecipesModalHtml(): string {
     if (!this.recipesOpen) return '';
     const rowsHtml = CRAFT_RECIPES.map((r) => {
@@ -1530,10 +1560,14 @@ export class DomScreens {
     return `
       <div class="modal-overlay" data-recipes-overlay="1" role="dialog" aria-modal="true" aria-label="${t('recipesTitle')}">
         <div class="result-card recipes-modal-card">
-          <h2>✦ ${t('recipesTitle')}</h2>
-          <p class="result-desc">${t('recipesSub')}</p>
-          <div class="recipes-list">${rowsHtml}</div>
-          <button class="btn btn-brass" data-action="close-recipes">${t('close')}</button>
+          <header class="recipes-header">
+            <h2>✦ ${t('recipesTitle')}</h2>
+            <button class="btn btn-ghost" data-action="close-recipes" aria-label="${t('close')}">×</button>
+          </header>
+          <div class="recipe-scroll">
+            <p class="result-desc">${t('recipesSub')}</p>
+            <div class="recipes-list">${rowsHtml}</div>
+          </div>
         </div>
       </div>
     `;
@@ -1897,62 +1931,100 @@ export class DomScreens {
         }
         return;
       }
-      if (el.dataset.gridCol !== undefined && el.dataset.gridRow !== undefined) {
-        const col = Number(el.dataset.gridCol);
-        const row = Number(el.dataset.gridRow);
-        const res = this.store.dropOnGridCell(drag.uid, col, row) as {
-          merged?: boolean;
-          crafted?: ItemId;
-          changed?: boolean;
-        };
-        if (res.crafted) {
-          this.flagMergedCard('✦', true);
-          sound.playCraft();
-          this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
-          this.callbacks.onTrackGoal?.('first_craft', res.crafted, 'first_craft');
-          this.callbacks.onTrackGoal?.('item_craft', res.crafted);
-        } else if (res.merged) {
-          const mergedLevel = this.store.save.activeRun?.items
-            .concat(this.store.save.activeRun.bench)
-            .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
-          this.flagMergedCard(`${t('lvl')}${mergedLevel} ▲`);
-          sound.playMerge(mergedLevel);
-          this.showToast(t('toastMerge'));
-          this.callbacks.onTrackGoal?.('first_merge', mergedLevel, 'first_merge');
-          this.callbacks.onTrackGoal?.('item_merge', mergedLevel);
-        } else if (res.changed !== false) {
-          sound.playDrop();
-        }
-        return;
-      }
-      if (el.dataset.benchIdx !== undefined) {
-        const idx = Number(el.dataset.benchIdx);
-        const res = this.store.dropOnBenchSlot(drag.uid, idx) as {
-          merged?: boolean;
-          crafted?: ItemId;
-          changed?: boolean;
-        };
-        if (res.crafted) {
-          this.flagMergedCard('✦', true);
-          sound.playCraft();
-          this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
-          this.callbacks.onTrackGoal?.('first_craft', res.crafted, 'first_craft');
-          this.callbacks.onTrackGoal?.('item_craft', res.crafted);
-        } else if (res.merged) {
-          const mergedLevel = this.store.save.activeRun?.items
-            .concat(this.store.save.activeRun.bench)
-            .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
-          this.flagMergedCard(`${t('lvl')}${mergedLevel} ▲`);
-          sound.playMerge(mergedLevel);
-          this.showToast(t('toastMerge'));
-          this.callbacks.onTrackGoal?.('first_merge', mergedLevel, 'first_merge');
-          this.callbacks.onTrackGoal?.('item_merge', mergedLevel);
-        } else if (res.changed !== false) {
-          sound.playDrop();
-        }
+      if (el.dataset.gridCol !== undefined || el.dataset.benchIdx !== undefined) {
+        this.placeItem(drag.uid, el);
         return;
       }
     }
+  }
+
+  private placeItem(uid: string, slot: HTMLElement): void {
+    const { gridCol, gridRow, benchIdx } = slot.dataset;
+    const res = benchIdx === undefined
+      ? this.store.dropOnGridCell(uid, Number(gridCol), Number(gridRow))
+      : this.store.dropOnBenchSlot(uid, Number(benchIdx));
+    if (res.crafted) {
+      this.flagMergedCard('✦', true);
+      sound.playCraft();
+      this.showToast(`✦ ${t('toastCraft')} ${tItemName(res.crafted)}`);
+      this.callbacks.onTrackGoal?.('first_craft', res.crafted, 'first_craft');
+      this.callbacks.onTrackGoal?.('item_craft', res.crafted);
+    } else if (res.merged) {
+      const mergedLevel = this.store.save.activeRun?.items
+        .concat(this.store.save.activeRun.bench)
+        .find((i) => i.uid === this.store.selectedItemUid)?.level ?? 2;
+      this.flagMergedCard(`${t('lvl')}${mergedLevel} ▲`);
+      sound.playMerge(mergedLevel);
+      this.showToast(t('toastMerge'));
+      this.callbacks.onTrackGoal?.('first_merge', mergedLevel, 'first_merge');
+      this.callbacks.onTrackGoal?.('item_merge', mergedLevel);
+    } else if (res.changed !== false) {
+      sound.playDrop();
+    }
+  }
+
+  private bindInventoryKeys(cols: number): void {
+    const run = this.store.save.activeRun;
+    if (!run) return;
+    const selector = '.grid-cell, .bench-cell';
+    const slots = Array.from(this.root.querySelectorAll<HTMLElement>(selector));
+    let source: HTMLElement | null = null;
+    const reset = () => {
+      source?.classList.remove('key-source');
+      source = null;
+      this.clearMergeCandidates();
+    };
+    const screen = this.root.querySelector('.prep-screen')!;
+    screen.addEventListener('pointerdown', reset);
+    screen.addEventListener('focusout', e => {
+      const next = (e as FocusEvent).relatedTarget;
+      if (!(next instanceof HTMLElement && next.matches(selector))) reset();
+    });
+    slots.forEach((slot, index) => {
+      const { gridCol, gridRow, benchIdx } = slot.dataset;
+      const item = benchIdx === undefined
+        ? getItemAt(run.items, Number(gridCol), Number(gridRow))
+        : run.bench[Number(benchIdx)];
+      const label = benchIdx === undefined
+        ? `${t('slotLabel')} ${Number(gridCol) + 1}, ${Number(gridRow) + 1}`
+        : `${t('beltLabel')} ${Number(benchIdx) + 1}`;
+      slot.tabIndex = index === 0 ? 0 : -1;
+      slot.setAttribute('role', 'button');
+      slot.setAttribute('aria-label', item ? `${label} · ${tItemName(item.defId)} L${item.level}` : label);
+      slot.setAttribute('aria-description', t('moveHelp'));
+      slot.addEventListener('focus', () => {
+        for (const other of slots) other.tabIndex = other === slot ? 0 : -1;
+      });
+      slot.addEventListener('keydown', e => {
+        if (this.activeDrag || e.altKey || e.ctrlKey || e.metaKey) return;
+        const offsets: Record<string, number> = {
+          ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols,
+        };
+        if (e.key in offsets) {
+          e.preventDefault();
+          slots[Math.min(slots.length - 1, Math.max(0, index + offsets[e.key]))].focus();
+        } else if (e.key === 'Escape') {
+          reset();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (!source && item) {
+            source = slot;
+            source.classList.add('key-source');
+            this.markMergeCandidates(item);
+            sound.playPick();
+          } else if (source) {
+            const from = source.dataset;
+            const picked = from.benchIdx === undefined
+              ? getItemAt(run.items, Number(from.gridCol), Number(from.gridRow))
+              : run.bench[Number(from.benchIdx)];
+            reset();
+            if (picked && picked.uid !== item?.uid) this.placeItem(picked.uid, slot);
+            this.root.querySelectorAll<HTMLElement>(selector)[index]?.focus();
+          }
+        }
+      });
+    });
   }
 
   private renderBattleHud(): void {
@@ -1989,7 +2061,7 @@ export class DomScreens {
         return `
           <div class="dock-item lv-${it.level}${isPassive ? ' is-passive' : ''}" data-dock-uid="${it.uid}">
             ${getItemSvg(it.defId)}
-            <span class="dock-lv">L${it.level}</span>
+            ${it.level > 1 ? `<span class="dock-lv">L${it.level}</span>` : ''}
             ${isPassive ? '' : '<div class="dock-cd-mask"></div>'}
           </div>
         `;
@@ -2012,7 +2084,7 @@ export class DomScreens {
           </button>
         </div>
       </div>
-      ${dockHtml ? `<div class="battle-dock"${battleInert}>${dockHtml}</div>` : ''}
+      ${dockHtml ? `<div class="battle-dock" style="--count:${activeItems.length}"${battleInert}>${dockHtml}</div>` : ''}
       ${reviveModal}
     `;
 

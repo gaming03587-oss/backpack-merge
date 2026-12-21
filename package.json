@@ -8,9 +8,11 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "pack": "node scripts/pack.mjs",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "test:ui": "node scripts/ui-smoke.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "typescript": "^5.8.2",
     "vite": "^6.2.0"
   }

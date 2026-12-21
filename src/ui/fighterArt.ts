@@ -87,7 +87,7 @@ interface FighterSpec {
   hovers?: boolean;
 }
 
-function getEnemyArchetype(biome: BiomeId, wave?: number): 'goblin' | 'skeleton' | 'brute' | 'demon' {
+export function getEnemyArchetype(biome: BiomeId, wave?: number): 'goblin' | 'skeleton' | 'brute' | 'demon' {
   // Индекс волны внутри текущей 5-волновой локации (0..3 для обычных волн, стабилен на всех Кругах)
   const slot = ((Math.max(1, wave ?? 1) - 1) % 5);
   if (biome === 'tavern') {
