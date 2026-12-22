@@ -126,7 +126,7 @@ export function bakeStage(c: Ctx, id: BiomeId, w: number, h: number, floor: numb
         }
         c.restore();
       }
-    } else {
+    } else if (id !== 'citadel') {
       c.beginPath();
       c.moveTo(0, 0);
       c.lineTo(span * 1.72, 0);
@@ -162,17 +162,18 @@ export function bakeStage(c: Ctx, id: BiomeId, w: number, h: number, floor: numb
     } else {
       for (let i = 0; i < 12; i++) {
         const px = i * span * 0.12,
-          py = h * 0.78 + rand() * span * 0.55 + i * span * 0.11;
+          py = h * 0.84 + rand() * span * 0.45 + i * span * 0.17;
         const size = span * (0.18 + rand() * 0.21);
         c.fillStyle = i % 2 ? m.dark : '#14111a';
         c.beginPath();
         c.moveTo(px - size, h);
-        c.lineTo(px - size, py);
+        c.lineTo(px - size, py + size * 0.65);
         c.lineTo(px, py - size * 0.54);
         c.lineTo(px + size * 0.7, py - size * 0.28);
-        c.lineTo(px + size, h);
+        c.lineTo(px + size * 1.9, py + size * 1.8);
+        c.lineTo(px + size * 2, h);
         c.fill();
-        line(c, m.edge + '38', 1, px - size, py, px, py - size * 0.54, px + size * 0.7, py - size * 0.28);
+        line(c, m.edge + '38', 1, px - size, py + size * 0.65, px, py - size * 0.54, px + size * 0.7, py - size * 0.28);
       }
     }
     if (id === 'forest') {

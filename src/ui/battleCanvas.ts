@@ -5,7 +5,7 @@ import { formatStat, t, tEnemyName, tHeroName } from '../i18n';
 import { FATIGUE_START_SECONDS, type BattleSimulation } from '../systems/battleEngine';
 import type { BattleEvent } from '../types';
 import { ArenaBackdrop, roundRectPath } from './biomeBackdrops';
-import { drawFighterSprite, type AttackStyle, type RigWeaponKind } from './fighterArt';
+import { drawFighterSprite, type AttackStyle, type RigWeaponKind, type FighterDrawParams } from './fighterArt';
 
 interface FloatingText {
   x: number;
@@ -80,10 +80,17 @@ export class BattleCanvasRenderer {
   private hitStop = 0;
   private playerGhostHp: number | null = null;
   private enemyGhostHp: number | null = null;
+  private fatigueStarted = false;
+  private bossTelegraphPlayed = false;
 
   private width = 640;
   private height = 480;
+  private reducedMotion = false;
+  private reducedMotionQuery: MediaQueryList | null = null;
   private readonly onResize = (): void => this.resize();
+  private readonly onReducedMotionChange = (e: MediaQueryListEvent): void => {
+    this.reducedMotion = e.matches;
+  };
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -92,19 +99,34 @@ export class BattleCanvasRenderer {
       console.warn('[BattleCanvasRenderer] Canvas 2D context unavailable');
       return;
     }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.reducedMotionQuery = mq;
+      this.reducedMotion = mq.matches;
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', this.onReducedMotionChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(this.onReducedMotionChange);
+      }
+    }
     this.resize();
     window.addEventListener('resize', this.onResize);
   }
 
   public dispose(): void {
     window.removeEventListener('resize', this.onResize);
+    if (this.reducedMotionQuery) {
+      if (typeof this.reducedMotionQuery.removeEventListener === 'function') {
+        this.reducedMotionQuery.removeEventListener('change', this.onReducedMotionChange);
+      } else if (typeof this.reducedMotionQuery.removeListener === 'function') {
+        this.reducedMotionQuery.removeListener(this.onReducedMotionChange);
+      }
+      this.reducedMotionQuery = null;
+    }
   }
 
   private prefersReducedMotion(): boolean {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return false;
-    }
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return this.reducedMotion;
   }
 
   public resize(): void {
@@ -146,6 +168,8 @@ export class BattleCanvasRenderer {
     this.hitStop = 0;
     this.playerGhostHp = null;
     this.enemyGhostHp = null;
+    this.fatigueStarted = false;
+    this.bossTelegraphPlayed = false;
   }
 
   private get fighterScale(): number {
@@ -159,6 +183,7 @@ export class BattleCanvasRenderer {
 
   public pushEvents(events: BattleEvent[]): void {
     const px = this.width * this.heroAnchor;
+    let fatigueSoundPlayed = false;
     const ex = this.width * (1 - this.heroAnchor);
     const floorY = this.height * 0.56;
     const cy = floorY - 46 * this.fighterScale;
@@ -197,6 +222,7 @@ export class BattleCanvasRenderer {
         } else {
           sound.playEnemyHit(fullyBlocked);
           this.enemyAttack = 0.001;
+          this.bossTelegraphPlayed = false;
           if (fullyBlocked) {
             this.playerBlock = 1;
             this.playerRecoil = 0.3;
@@ -324,6 +350,11 @@ export class BattleCanvasRenderer {
           maxLife: 0.8,
         });
       } else if (ev.type === 'fatigue') {
+        if (!fatigueSoundPlayed) {
+          fatigueSoundPlayed = true;
+          sound.playFatigue(!this.fatigueStarted);
+          this.fatigueStarted = true;
+        }
         this.showNumber({
           x: targetX + jitterX,
           vy: -32,
@@ -548,6 +579,7 @@ export class BattleCanvasRenderer {
     // Pick hero's visually equipped strongest weapon & shield from triggers
     let heroWeapon: RigWeaponKind =
       sim.heroClass === 'rogue' ? 'dagger' : sim.heroClass === 'alchemist' ? 'staff' : 'sword';
+    let focus: FighterDrawParams['focus'];
     let bestPower = -1;
     let hasShieldEquipped = false;
     for (const tr of sim.player.triggers) {
@@ -567,9 +599,10 @@ export class BattleCanvasRenderer {
       ) {
         if (tr.power > bestPower) {
           bestPower = tr.power;
+          focus = tr.defId === 'fire_orb' || tr.defId === 'venom_fang' || tr.defId === 'vamp_fang'
+            ? tr.defId : undefined;
           if (tr.defId === 'poison_staff' || tr.defId === 'fire_orb') heroWeapon = 'staff';
           else if (tr.defId === 'flame_blade') heroWeapon = 'ember_blade';
-          else if (tr.defId === 'greatsword') heroWeapon = 'sword';
           else if (tr.defId === 'venom_fang' || tr.defId === 'vamp_fang') heroWeapon = 'dagger';
           else heroWeapon = tr.defId;
         }
@@ -613,7 +646,9 @@ export class BattleCanvasRenderer {
       hasArmor: sim.player.armor > 0,
       isPoisoned: sim.player.poisonStacks > 0,
       weaponOverride: heroWeapon,
+      focus,
       hasShieldOverride: hasShieldEquipped,
+      aegis: hasShieldEquipped && sim.player.triggers.some(tr => tr.defId === 'aegis'),
       scale: fighterScale,
     });
     drawFighterSprite(ctx, {
@@ -670,6 +705,10 @@ export class BattleCanvasRenderer {
 
     // Enemy attack telegraph glint right before strike
     if (enemyCdRatio > 0.84 && sim.outcome === 'ongoing') {
+      if (sim.isBoss && !this.bossTelegraphPlayed) {
+        this.bossTelegraphPlayed = true;
+        sound.playBossTelegraph();
+      }
       const pulse = (enemyCdRatio - 0.84) / 0.16;
       const gx = foeX - 22 * fighterScale;
       const gy = baseY - (sim.isBoss ? 88 : 74) * fighterScale;
@@ -686,6 +725,8 @@ export class BattleCanvasRenderer {
       ctx.lineTo(gx, gy + r);
       ctx.stroke();
       ctx.restore();
+    } else if (enemyCdRatio < 0.5) {
+      this.bossTelegraphPlayed = false;
     }
 
     const statusY = baseY + (h <= 500 ? 21 : 38);
@@ -1001,7 +1042,7 @@ export class BattleCanvasRenderer {
     // Trailing ghost damage fill
     const ghostRatio = Math.max(0, Math.min(1, ghostHp / Math.max(1, entity.maxHp)));
     if (ghostRatio > 0) {
-      ctx.fillStyle = 'rgba(255, 240, 200, 0.78)';
+      ctx.fillStyle = '#b57449';
       ctx.beginPath();
       roundRectPath(ctx, left + 1, barY + 1, Math.max(0, (barW - 2) * ghostRatio), barH - 2, 4);
       ctx.fill();
@@ -1053,8 +1094,9 @@ export class BattleCanvasRenderer {
     ctx.fillStyle = '#f8f2e6';
     ctx.font = '800 11px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = '#130a11b0';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#130a11';
     ctx.strokeText(`${Math.ceil(entity.hp)} / ${entity.maxHp} ${t('hpShort')}`, cx, barY + 12.5, barW - 12);
     ctx.fillText(
       `${Math.ceil(entity.hp)} / ${entity.maxHp} ${t('hpShort')}`,

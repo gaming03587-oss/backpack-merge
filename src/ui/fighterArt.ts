@@ -1,4 +1,4 @@
-import { getGearAtlas, getRigAtlas } from './sprites';
+import { getGearAtlas, getRelicAtlas, getRigAtlas } from './sprites';
 import type { BiomeId } from '../config/biomes';
 import type { HeroClassId } from '../types';
 import { roundRectPath, type ArenaLight } from './biomeBackdrops';
@@ -10,6 +10,7 @@ export type AttackStyle = 'slash' | 'stab' | 'cleave' | 'cast' | 'shoot';
 export type RigWeaponKind =
   | 'sword'
   | 'dagger'
+  | 'greatsword'
   | 'axe'
   | 'bow'
   | 'scimitar'
@@ -38,6 +39,8 @@ export interface FighterDrawParams {
   isPoisoned: boolean;
   weaponOverride?: RigWeaponKind;
   hasShieldOverride?: boolean;
+  aegis?: boolean;
+  focus?: 'fire_orb' | 'venom_fang' | 'vamp_fang';
   scale?: number;
   light: ArenaLight;
   reduced: boolean;
@@ -463,6 +466,14 @@ function computeRigPose(p: FighterDrawParams, spec: FighterSpec): RigPose {
     }
   }
 
+  // The string stays behind the grip and clear of the helmet.
+  if (spec.weapon === 'bow') {
+    const draw = Math.sin(Math.PI * p.attackPhase);
+    pose.fShoulder = -1.05 - draw * 0.41 + breath * 0.04;
+    pose.fElbow = -0.37 + draw * 0.24;
+    pose.wrist = -Math.PI / 2 - pose.fShoulder - pose.fElbow - pose.torsoRot + 0.13 * (1 - draw);
+  }
+
   // Shield brace animation
   if (p.block > 0 && p.death < 0.05) {
     const b = smoothstep(p.block);
@@ -599,7 +610,7 @@ function drawWeapon(ctx: CanvasRenderingContext2D, kind: FighterSpec['weapon']):
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  if (kind === 'sword' || kind === 'frost_blade') {
+  if (kind === 'sword' || kind === 'greatsword' || kind === 'frost_blade') {
     const isFrost = kind === 'frost_blade';
     const len = isFrost ? 58 : 48;
     const g = ctx.createLinearGradient(-4, -len, 4, 0);
@@ -1179,7 +1190,12 @@ function drawFallbackTorso(ctx: CanvasRenderingContext2D, spec: FighterSpec): vo
   }
 }
 
-function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose, animTime: number): void {
+function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose, p: FighterDrawParams): void {
+  const { animTime } = p;
+  const relics = getRelicAtlas();
+  const firstFoe = !p.isHero && !p.isBoss && (p.wave ?? 1) % 5 === 1;
+  const wolf = firstFoe && p.biome === 'forest' && relics;
+  const adept = firstFoe && p.biome === 'citadel' && relics;
   const legThick = Math.max(10, spec.torsoW * 0.34);
   const armThick = Math.max(8, spec.torsoW * 0.28);
   const hipSpread = spec.torsoW * 0.24;
@@ -1243,7 +1259,7 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
     ctx.translate(-spec.torsoW * 0.32, -spec.torsoH + 4);
     ctx.rotate(0.08 + pose.capeSway * 0.72);
     if (kit) {
-      const crimson = spec.id === 'citadel_boss' || spec.id === 'goblin_boss' || (plated && spec.id === 'hero');
+      const crimson = adept || spec.id === 'citadel_boss' || spec.id === 'goblin_boss' || (plated && spec.id === 'hero');
       paintPart(ctx, kit, crimson ? 6 : 7, -37, -2, 46, spec.torsoH + 22);
     } else {
       const cg = ctx.createLinearGradient(0, 0, 0, spec.torsoH + 22);
@@ -1291,7 +1307,8 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
   if (spec.hasShield) {
     ctx.translate(2, spec.armLen * 0.75);
     if (kit) {
-      paintPart(ctx, kit, 15, -13, -22, 27, 40);
+      if (p.aegis && relics) paintPart(ctx, relics, 10, -18, -22, 38, 40);
+      else paintPart(ctx, kit, 15, -13, -22, 27, 40);
     } else {
       ctx.fillStyle = spec.id === 'crypt_boss' ? '#2c4a63' : '#2e5780';
       ctx.strokeStyle = spec.id === 'crypt_boss' ? '#7a9ab5' : '#cf9a3a';
@@ -1353,7 +1370,9 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
     const width = spec.torsoW * (spec.hovers ? 1.45 : 1.16);
     const top = -spec.torsoH - 3;
     const hem = spec.hovers ? 19 : 11;
-    paintPart(ctx, atlas, slot + 12, -width / 2, top, width, hem - top);
+    if (wolf) paintPart(ctx, wolf, 13, -width * 0.62, top, width * 1.24, hem - top);
+    else if (adept) paintPart(ctx, adept, 15, -width / 2, top, width, hem - top);
+    else paintPart(ctx, atlas, slot + 12, -width / 2, top, width, hem - top);
     if (spec.hovers) glow(ctx, 6, top + 16, 15, '#62e667');
   }
 
@@ -1367,7 +1386,9 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
     const width = r * (tall ? 3.05 : 2.67);
     const height = r * (tall ? 3.36 : slot === 3 ? 2.35 : 2.76);
     const offset = slot === 0 ? -0.65 : slot === 3 || slot === 10 ? -0.45 : -0.51;
-    paintPart(ctx, atlas, slot, width * offset, r * 1.05 - height, width, height);
+    if (wolf) paintPart(ctx, wolf, 12, -22, -24, 48, 45);
+    else if (adept) paintPart(ctx, adept, 14, -width * 0.54, r - width, width, width);
+    else paintPart(ctx, atlas, slot, width * offset, r * 1.05 - height, width, height);
   } else {
     drawHead(ctx, spec, animTime);
   }
@@ -1375,7 +1396,7 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
 
   // 7. Front arm (shoulder pauldron -> upper arm -> elbow -> forearm -> wrist -> weapon)
   ctx.save();
-  ctx.translate(-spec.torsoW * 0.28, -spec.torsoH + 9);
+  ctx.translate(spec.torsoW * (spec.weapon === 'bow' ? 0.23 : -0.28), -spec.torsoH + 9);
   ctx.rotate(pose.fShoulder);
   if (kit) {
     paintPart(ctx, kit, 3, -armThick * 0.64, -2, armThick * 1.28, spec.armLen + 6);
@@ -1423,10 +1444,21 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
   ctx.translate(0, spec.armLen * 0.88);
   ctx.rotate(Math.PI * 0.5 + pose.wrist);
   const art = weaponArt[spec.weapon];
-  if (kit && art) {
-    const [frame, width, length, center] = art;
-    if (spec.weapon === 'staff') glow(ctx, 0, -54, 22, '#9cff68');
-    paintPart(ctx, kit, frame, -width * center, -length, width, length + 15);
+  const [frame, width, length, center, grip = 15] = art;
+  const sheet = frame >= 16 ? relics : kit;
+  if (kit && sheet) {
+    if (relics && p.focus === 'fire_orb') {
+      glow(ctx, 0, -17, 26, '#ff6314');
+      paintPart(ctx, relics, 8, -13, -32, 26, 30);
+    } else if (relics && p.focus) {
+      ctx.save();
+      ctx.rotate(Math.PI);
+      paintPart(ctx, relics, p.focus === 'vamp_fang' ? 7 : 9, -10, -8, 17, 35);
+      ctx.restore();
+    } else if (!wolf) {
+      if (spec.weapon === 'staff') glow(ctx, 0, -54, 22, '#9cff68');
+      paintPart(ctx, sheet, frame % 16, -width * center, -length, width, length + grip);
+    }
     ctx.save();
     ctx.rotate(-Math.PI * 0.5 - pose.wrist);
     paintPart(ctx, kit, 2, -6, -8, 12, 16);
@@ -1441,7 +1473,7 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
-  if (spec.weapon === 'staff') {
+  if (spec.weapon === 'staff' && !p.focus) {
     ctx.globalCompositeOperation = 'source-atop';
     glow(ctx, 0, -56, 49, '#79ff89');
   }
@@ -1494,10 +1526,14 @@ function weaponPoint(p: FighterDrawParams, spec: FighterSpec, phase: number, len
 }
 
 // Atlas frame, rendered width, tip distance from the wrist, grip position.
-const weaponArt: Partial<Record<RigWeaponKind, [number, number, number, number]>> = {
+const weaponArt: Record<RigWeaponKind, [number, number, number, number, number?]> = {
   sword: [8, 23, 48, 0.5],
   dagger: [9, 16, 28, 0.5],
-  scimitar: [9, 19, 40, 0.5],
+  // Frames 16+ are in relics. Last value is length below the hand.
+  scimitar: [19, 21, 43, 0.39],
+  axe: [16, 40, 46, 0.5],
+  bow: [17, 30, 36, 0.82, 36],
+  greatsword: [18, 32, 57, 0.5, 17],
   ember_blade: [10, 25, 54, 0.5],
   frost_blade: [11, 25, 58, 0.5],
   staff: [12, 24, 66, 0.5],
@@ -1523,7 +1559,7 @@ function drawTrail(ctx: CanvasRenderingContext2D, p: FighterDrawParams, spec: Fi
   const strength = wind ? 0.23 : 0.78 * clamp01((0.66 - a) / 0.12);
   const color =
     spec.weapon === 'ember_blade' ? '#ff8427' : spec.weapon === 'frost_blade' ? '#88efff' : p.light.rim;
-  const length = weaponArt[spec.weapon]?.[2] ?? (spec.weapon === 'axe' ? 44 : 48);
+  const length = weaponArt[spec.weapon][2];
   const samples = 20;
   const path = Array.from({ length: samples + 1 }, (_, i) =>
     weaponPoint(p, spec, lerp(start, a, i / samples), length),
@@ -1582,7 +1618,7 @@ function drawLitRig(
   const c = (surface ??= buffer());
   const e = (edge ??= buffer());
   if (!c || !e) {
-    drawRig(ctx, spec, pose, p.animTime);
+    drawRig(ctx, spec, pose, p);
     return;
   }
   const { dx, dy, key, rim, bounce, intensity } = p.light;
@@ -1590,7 +1626,7 @@ function drawLitRig(
   c.save();
   c.setTransform(2, 0, 0, 2, left * 2, above * 2);
   c.clearRect(-left, -above, rigWidth, rigHeight);
-  drawRig(c, spec, pose, p.animTime);
+  drawRig(c, spec, pose, p);
   // Limit all light passes to the animated silhouette (including its weapon).
   c.globalCompositeOperation = 'source-atop';
   const cx = pose.pelvisX,

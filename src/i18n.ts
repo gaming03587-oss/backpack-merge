@@ -419,7 +419,7 @@ const STRINGS = {
     emptyBagHint: 'Kemerden çantaya bir eşya taşı',
     sell: 'Sat',
     sold: 'Boş',
-    free: '0g',
+    free: '0 a.',
     expandMax: 'Maks',
     expandGrid: '+Yuva',
     toBattle: 'Savaş',
@@ -605,7 +605,7 @@ const HERO_TEXT: Record<Lang, Record<HeroClassId, { name: string; title: string;
   },
   tr: {
     knight: { name: 'Şövalye', title: 'Demir Siper', perk: '+20 Can · +12 Başlangıç Zırhı · Kılıç + Kalkan' },
-    rogue: { name: 'Haydut', title: 'Gölge Bıçağı', perk: '+%12 Kritik · -%10 Silah BS · +3g · 2× Hançer' },
+    rogue: { name: 'Haydut', title: 'Gölge Bıçağı', perk: '+%12 Kritik · -%10 Silah BS · +3 a. · 2× Hançer' },
     alchemist: { name: 'Simyacı', title: 'İksir Ustası', perk: '+15 Can · Düşmana +3 Zehir · +%20 Zehir/İyileşme' },
   },
 };
@@ -671,11 +671,11 @@ export function tUpgradeDesc(id: UpgradeId, k: number): string {
   if (currentLang === 'tr') {
     switch (id) {
       case 'max_hp': return `${100 + 15 * k} Maks. Can (+15/sv)`;
-      case 'start_gold': return `Başlangıçta ${10 + 3 * k} altın (+3g)`;
+      case 'start_gold': return `Başlangıçta ${10 + 3 * k} altın (+3 a.)`;
       case 'dmg_mult': return `Silah hasarı +%${k * 5}`;
       case 'def_mult': return `Zırh ve iksir +%${k * 6}`;
       case 'lucky_shop':
-        return `Dükkanda %${k * 4} L2 şansı${k >= 3 ? ' · 1. yenileme 0g' : ' (Sv.3: 1. yenileme 0g)'}`;
+        return `Dükkanda %${k * 4} L2 şansı${k >= 3 ? ' · 1. yenileme 0 a.' : ' (Sv.3: 1. yenileme 0 a.)'}`;
     }
   }
   switch (id) {
@@ -829,7 +829,7 @@ const MODIFIER_TEXT: Record<Lang, Record<ModifierId, { name: string; desc: strin
     },
     keen_eye: {
       name: 'Зоркий глаз',
-      desc: '+8% к шансу крита оружия и +0.2× к силе крита',
+      desc: '+8% к шансу крита оружия и +0,2× к силе крита',
     },
     venom_vial: {
       name: 'Едкий яд',
@@ -913,7 +913,7 @@ const MODIFIER_TEXT: Record<Lang, Record<ModifierId, { name: string; desc: strin
     },
     keen_eye: {
       name: 'Keskin Göz',
-      desc: 'Silah kritik şansına +%8 ve kritik çarpanına +0.2×',
+      desc: 'Silah kritik şansına +%8 ve kritik çarpanına +0,2×',
     },
     venom_vial: {
       name: 'Yakıcı Zehir',
@@ -937,7 +937,7 @@ const MODIFIER_TEXT: Record<Lang, Record<ModifierId, { name: string; desc: strin
     },
     merchant_favor: {
       name: 'Lonca Beratı',
-      desc: 'Her zaferde +4g ve dükkan yenileme ücretinde -1g indirim',
+      desc: 'Her zaferde +4 a. ve dükkan yenileme ücretinde -1 a. indirim',
     },
   },
 };
@@ -963,7 +963,7 @@ export function tModifierTotalDesc(id: ModifierId, stacks: number): string {
       case 'bastion_start': return `+${n * 18}% макс. ОЗ в виде стартовой брони`;
       case 'vampiric_strikes': return `Криты лечат на ${n * 5}% макс. ОЗ`;
       case 'thorns_mail': return `Отражает ${n * 12}% атаки врага обратно (мин. 4)`;
-      case 'merchant_favor': return `+${n * 4}g за победу и -${n}g к цене обновления`;
+      case 'merchant_favor': return `+${n * 4} з. за победу и -${n} з. к цене обновления`;
     }
   }
   if (currentLang === 'tr') {
@@ -977,7 +977,7 @@ export function tModifierTotalDesc(id: ModifierId, stacks: number): string {
       case 'bastion_start': return `Savaş başında +%${n * 18} Maks. Can kadar Zırh`;
       case 'vampiric_strikes': return `Kritik vuruşlar Maks. Canın %${n * 5}’ini yeniler`;
       case 'thorns_mail': return `Düşman saldırısının %${n * 12}’ini geri yansıtır (en az 4)`;
-      case 'merchant_favor': return `Zafer başına +${n * 4}g ve yenilemede -${n}g`;
+      case 'merchant_favor': return `Zafer başına +${n * 4} a. ve yenilemede -${n} a.`;
     }
   }
   switch (id) {

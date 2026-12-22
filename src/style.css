@@ -2540,9 +2540,11 @@ body.in-battle::after {
 /* Toast */
 .toast {
   position: fixed;
-  top: 14px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 64px);
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  text-align: center;
   z-index: 9998;
   background: #2b2017;
   border: 1px solid var(--border-brass);

@@ -621,3 +621,121 @@ button.bs-psn { font: inherit; cursor: help; order: -1; }
   .inspector-bar .inspector-meta { color: #e4d1b3; }
   .foe-strip .foe-stats { font-size: 12px; }
 }
+
+/* The same leather tooling surrounds both halves of the trading table.
+   Nine-slicing keeps rivets round as more pockets are unlocked. */
+.prep-screen {
+  --leather: url('/assets/satchel.webp');
+  --lip: inset 0 2px 6px #090300e0, 0 1px 1px #ffbb7566;
+  --brass-edge: linear-gradient(#fff0a3, #be7634 39%, #75401a 72%, #ffcc72);
+}
+.backpack-grid, .shop-panel {
+  background: #351c10;
+  border-image: var(--leather) 56 fill / 24px / 4px stretch;
+  box-shadow: 0 5px 0 #1b0c06, 0 12px 18px #090401c9;
+}
+.backpack-grid:not(.tut-highlight) { outline: none; }
+.backpack-grid .grid-cell:where(:not([class*="drop-"]):not(.synergy-lit):not(:focus-visible):not(.key-source)),
+.bench-cell:where(:not([class*="drop-"]):not(:focus-visible):not(.key-source)) {
+  background: radial-gradient(ellipse at 50% 130%, #503023aa, #100703c4), var(--leather) center / 145% 145%;
+  border: 1px solid #1e0e07;
+  border-radius: 12%;
+  box-shadow: var(--lip);
+  outline: none;
+}
+.bench-slots {
+  background: var(--leather) center / 125% 150%;
+  box-shadow: inset 0 1px #e8a05b73, 0 3px 6px #070403a1;
+}
+.sell-zone:not(.active) { border-style: solid; border-color: #9c6839; background-color: #271407aa; }
+.grid-item-slot > .item-card { padding: 3px; }
+.item-card.lv-1:not(.is-crafted) {
+  background: radial-gradient(ellipse, #92643a80, #1a100ade 80%), var(--leather) center / 155% 155%;
+  border-color: #956b42;
+}
+.item-card:not(.merge-candidate,.craft-candidate,.just-merged,.is-selected,.is-crafted) {
+  box-shadow: inset 0 1px #ffefb688, inset 0 -3px #10070399, 0 3px 5px #0e0502;
+}
+.item-card.has-pair { border-top-color: #ffe295; }
+.item-card .item-svg { filter: drop-shadow(0 3px 2px #100804) brightness(1.13); }
+.item-card.is-selected .item-svg { filter: drop-shadow(0 0 4px #ffbc49a8) brightness(1.17); }
+.shop-card:not(.is-empty) {
+  background: radial-gradient(ellipse at 50% 31%, #a8794185, transparent 53%),
+    linear-gradient(#271710e3, #190d08d9), var(--leather) center / 145% 145%;
+  border-color: #9c6a42;
+  box-shadow: inset 0 1px #ffd29680, inset 0 -4px 7px #110805, 0 2px 3px #0d0402;
+}
+.shop-card.can-merge:not(.is-empty) {
+  border-color: #ffce68;
+  box-shadow: inset 0 0 14px #ef9a294f, 0 0 6px #ffb13b70;
+}
+.shop-card.can-craft:not(.is-empty) {
+  border-color: #edacff;
+  box-shadow: inset 0 0 16px #b535ff65, 0 0 6px #c34aff88;
+}
+.shop-card-icon .item-svg { filter: drop-shadow(0 3px 2px #100804) brightness(1.14); }
+.shop-title { color: #ffe0a2; text-shadow: 0 2px 2px #130603; letter-spacing: .06em; }
+.inspector-bar, .foe-strip {
+  background: linear-gradient(98deg, #442012bb, #170d09e6), var(--leather) center / 150% 200%;
+  box-shadow: inset 0 1px #dfaa676b, inset 0 -1px #8f633f91, 0 4px 8px #11060270;
+  border-radius: 7px;
+}
+.shop-actions .btn:not(.btn-primary) {
+  background: linear-gradient(#52321e99, #1c110bb3), var(--leather) center / 150% 200%;
+  border-color: #a57140;
+  box-shadow: inset 0 1px #ffc9845e, inset 0 -2px #130805, 0 2px 3px #110601;
+}
+.shop-actions .btn-primary:not(.btn-muted) {
+  position: relative;
+  color: #fff2bd;
+  font-family: Georgia, serif;
+  font-weight: 900;
+  text-shadow: 0 2px 2px #470500;
+  border: 2px solid transparent;
+  background: radial-gradient(ellipse at 50% 0, #ffac4866, transparent 70%) padding-box,
+    linear-gradient(#d94a22, #a21c15 55%, #710c0a) padding-box, var(--brass-edge) border-box;
+  box-shadow: inset 0 0 0 1px #661508, inset 0 2px #ffb564, inset 0 -3px #560c07,
+    0 3px #3a1708, 0 4px 10px #120603;
+}
+.shop-actions .btn-primary::before, .shop-actions .btn-primary::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: var(--brass-edge);
+  transform: rotate(45deg);
+  box-shadow: 1px 1px 2px #460b03;
+}
+.shop-actions .btn-primary::before { left: 3%; }
+.shop-actions .btn-primary::after { right: 3%; }
+@media (min-height: 740px) and (orientation: portrait) {
+  .battle-dock.compact-loadout { bottom: 19dvh; }
+  .battle-dock:not(.compact-loadout) { bottom: 14dvh; }
+  .shop-actions .btn { min-height: 39px; }
+  .shop-actions .btn-primary { font-size: 15px; }
+}
+@media (max-height: 620px), (max-width: 360px) {
+  .backpack-grid, .shop-panel { border-image-width: 16px; }
+  .shop-actions .btn-primary::before, .shop-actions .btn-primary::after { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .grid-item-slot:has(.just-merged)::after {
+    content: '';
+    position: absolute;
+    inset: 3%;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 2px solid #ffdf80;
+    box-shadow: 0 0 10px #ffa72b, inset 0 0 9px #fff3bd;
+    animation: forgeRing 540ms ease-out both;
+  }
+  .grid-item-slot:has(.is-crafted.just-merged)::after {
+    border-color: #feeaff;
+    box-shadow: 0 0 15px #d259ff, inset 0 0 12px #fff4ff;
+  }
+}
+@keyframes forgeRing {
+  0% { opacity: 0; transform: scale(1.25); }
+  27% { opacity: 1; transform: scale(.48); }
+  100% { opacity: 0; transform: scale(1.55); }
+}

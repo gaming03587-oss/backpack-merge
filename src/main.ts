@@ -1,10 +1,10 @@
 import './style.css';
 import './ui/theme.css';
 import { sound } from './audio/sound';
-import { formatLoopNumeral } from './config/biomes';
+import { formatLoopNumeral, getBiomeForWave } from './config/biomes';
 import { IAP_PRODUCTS } from './config/iap';
 import { rollModifierChoices } from './config/modifiers';
-import { initLang, t } from './i18n';
+import { getLang, initLang, t } from './i18n';
 import { GamePushPlatform } from './platform/gamepush';
 import { GameStore } from './state/store';
 import {
@@ -193,12 +193,15 @@ async function bootstrap(): Promise<void> {
       if (currentSim.isBoss) {
         sound.playBossHorn();
       }
+      sound.setBiome(getBiomeForWave(run.wave).id);
+      sound.setBattleSpeed(run.speedMult);
       canvas.classList.add('visible');
       lastFrameTime = performance.now();
       scheduleBattle();
     },
     onToggleSpeed: () => {
       store.toggleSpeed();
+      sound.setBattleSpeed(store.save.activeRun?.speedMult ?? 1);
     },
     onBackToMenu: () => {
       const fromResult = store.screen === 'RESULT';
@@ -370,6 +373,9 @@ async function bootstrap(): Promise<void> {
   });
 
   store.subscribe(() => {
+    const activeRun = store.save.activeRun;
+    sound.setBiome(getBiomeForWave(activeRun?.wave ?? 1).id);
+    sound.setBattleSpeed(activeRun?.speedMult ?? 1);
     if (store.screen !== 'BATTLE') {
       canvas.classList.remove('visible');
       sound.setAmbienceMode(store.screen === 'RESULT' ? 'none' : 'prep');
@@ -457,10 +463,11 @@ async function bootstrap(): Promise<void> {
           const outcome = currentSim.outcome;
           currentSim = null;
           const res = store.finishBattle(outcome);
+          const goldSuffix = getLang() === 'ru' ? ' з.' : getLang() === 'tr' ? ' a.' : 'g';
           if (res.type === 'loop_complete') {
-            sound.playVictory();
+            sound.playLoopAdvance();
             const numeral = formatLoopNumeral(res.newLoop ?? 2);
-            ui.showToast(`${t('loopLabel')} ${numeral}! +${res.goldReward ?? 0}g`);
+            ui.showToast(`${t('loopLabel')} ${numeral}! +${res.goldReward ?? 0}${goldSuffix}`);
             platform.flushCloudSave();
             platform.trackGoal('loop_complete', res.newLoop ?? 2);
             void platform.submitScore(store.save.meta.bestWave);
@@ -470,7 +477,7 @@ async function bootstrap(): Promise<void> {
             }
           } else if (res.type === 'victory_wave') {
             sound.playVictory();
-            ui.showToast(`${t('toastWin')} +${res.goldReward ?? 0}g`);
+            ui.showToast(`${t('toastWin')} +${res.goldReward ?? 0}${goldSuffix}`);
             platform.flushCloudSave();
             if (res.waveCompleted && (res.waveCompleted <= 3 || res.waveCompleted % 5 === 0)) {
               platform.trackGoal('wave_win', res.waveCompleted);

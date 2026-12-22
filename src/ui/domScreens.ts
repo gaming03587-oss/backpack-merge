@@ -1,4 +1,4 @@
-import { getRigAtlas, getGearAtlas } from './sprites';
+import { getRigAtlas, getGearAtlas, getRelicAtlas, onAtlasReady } from './sprites';
 import { lights } from './biomeBackdrops';
 import { drawFighterSprite, getEnemyArchetype, getEnemyPortraitSvg } from './fighterArt';
 import { heroPortrait } from './heroPortrait';
@@ -83,11 +83,14 @@ const MIN_ITEM_COST = Math.min(...Object.values(ITEMS).map((i) => i.shopCost));
 
 // Crop the actual lit rig once for each encounter art variant.
 const portraits = new Map<string, string>();
+const fallbackPortraits = new Map<string, string>();
 
 function getPrepFoePortrait(biome: BiomeId, isBoss: boolean, wave: number): string {
   const arch = getEnemyArchetype(biome, wave);
-  const key = biome + (isBoss ? '-boss' : arch);
-  const cached = getGearAtlas() && getRigAtlas() && portraits.get(key);
+  const key = biome + (isBoss ? '-boss' : arch + (wave % 5));
+  const atlasesReady = Boolean(getGearAtlas() && getRigAtlas() && getRelicAtlas());
+  const cache = atlasesReady ? portraits : fallbackPortraits;
+  const cached = cache.get(key);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -112,7 +115,7 @@ function getPrepFoePortrait(biome: BiomeId, isBoss: boolean, wave: number): stri
     light: { key: color, rim, bounce, dx: -0.75, dy: -0.66, intensity: 0.85 },
   });
   const html = `<img class="foe-portrait${isBoss ? ' is-boss' : ''}" alt="" src="${canvas.toDataURL()}">`;
-  if (getGearAtlas() && getRigAtlas()) portraits.set(key, html);
+  cache.set(key, html);
   return html;
 }
 
@@ -178,21 +181,31 @@ export function uiIcon(name: UiIconName, large = false): string {
   }
 }
 
-const paintedItems: Partial<Record<ItemId, number>> = {
-  sword: 8, dagger: 9, flame_blade: 10, poison_staff: 12, shield: 15,
+// Frame, native display width at 192 high, optional tilt in square slots.
+const paintedItems: Record<ItemId, ['kit' | 'relics', number, number, number?]> = {
+  sword: ['kit', 8, 84], dagger: ['kit', 9, 98, 36], flame_blade: ['kit', 10, 87],
+  poison_staff: ['kit', 12, 86], shield: ['kit', 15, 134],
+  axe: ['relics', 0, 144, 48], bow: ['relics', 1, 86], greatsword: ['relics', 2, 112, 42],
+  potion: ['relics', 4, 146], power_rune: ['relics', 5, 159], helm: ['relics', 6, 164],
+  vamp_fang: ['relics', 7, 96, 22], fire_orb: ['relics', 8, 168], venom_fang: ['relics', 9, 90, 22],
+  aegis: ['relics', 10, 192], blood_elixir: ['relics', 11, 182],
 };
 
 export function getItemSvg(defId: ItemId): string {
-  const frame = paintedItems[defId];
-  if (frame === undefined) return getItemArtSvg(defId);
+  const [sheet, frame, width, tilt = 0] = paintedItems[defId];
+  if (!(sheet === 'kit' ? getGearAtlas() : getRelicAtlas())) return getItemArtSvg(defId);
   const x = (frame % 4) * 160;
   const y = Math.floor(frame / 4) * 192;
-  const width = frame === 15 ? 134 : 84;
-  const tall = ITEMS[defId].height > ITEMS[defId].width;
-  return `<svg class="item-svg${tall ? ' item-svg-tall' : ''}" viewBox="${tall ? '24 0 144 192' : '0 0 192 192'}" aria-hidden="true">
-    <svg overflow="hidden" x="${96 - width / 2}" width="${width}" height="192" viewBox="${x} ${y} 160 192" preserveAspectRatio="none">
-      <image href="./assets/kit.webp" width="640" height="768"/>
-    </svg>
+  const def = ITEMS[defId];
+  const tall = def.height > def.width;
+  const shape = tall ? 'tall' : def.width > def.height ? 'wide' : 'big';
+  const box = tall ? Math.max(width, 92) : defId === 'axe' ? 226 : 192;
+  return `<svg class="item-svg item-svg-${shape}" viewBox="${96 - box / 2} ${96 - Math.max(box, 192) / 2} ${box} ${Math.max(box, 192)}" aria-hidden="true">
+    <g transform="rotate(${tilt} 96 96)">
+      <svg overflow="hidden" x="${96 - width / 2}" width="${width}" height="192" viewBox="${x} ${y} 160 192" preserveAspectRatio="none">
+        <image href="./assets/${sheet}.webp" width="640" height="768"/>
+      </svg>
+    </g>
   </svg>`;
 }
 
@@ -284,6 +297,7 @@ export class DomScreens {
   private lastMergedUid: string | null = null;
   private lastTriggerTimers = new Map<string, number>();
   private dockEls = new Map<string, { tile: HTMLElement; mask: HTMLElement | null }>();
+  private unsubAtlas: (() => void) | null = null;
 
   private readonly onWindowBlur = (): void => {
     this.cancelActiveDrag();
@@ -318,11 +332,23 @@ export class DomScreens {
     this.callbacks = callbacks;
     window.addEventListener('blur', this.onWindowBlur);
     window.addEventListener('keydown', this.onWindowKeydown);
+    this.unsubAtlas = onAtlasReady(() => {
+      fallbackPortraits.clear();
+      if (
+        !this.hasActiveDrag() &&
+        !this.root.querySelector('dialog[open]') &&
+        (this.store.screen === 'PREP' || this.store.screen === 'MENU')
+      ) {
+        this.render();
+      }
+    });
   }
 
   public dispose(): void {
     this.cancelActiveDrag();
     this.hideShopTooltip();
+    this.unsubAtlas?.();
+    this.unsubAtlas = null;
     window.removeEventListener('blur', this.onWindowBlur);
     window.removeEventListener('keydown', this.onWindowKeydown);
   }
@@ -570,7 +596,7 @@ export class DomScreens {
       btn.addEventListener('click', () => {
         const hid = btn.dataset.selectHero as HeroClassId;
         if (!hid) return;
-        sound.playClick();
+        sound.playHeroSelect(hid);
         this.store.selectHeroClass(hid);
       });
     });
@@ -1285,8 +1311,8 @@ export class DomScreens {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const idx = Number(btn.dataset.lockSlot);
-        sound.playClick();
-        this.store.toggleShopLock(idx);
+        const locked = this.store.toggleShopLock(idx);
+        sound.playSlotLock(locked);
       });
     });
     this.root.querySelector('[data-action="reroll"]')?.addEventListener('click', () => {
@@ -1405,7 +1431,7 @@ export class DomScreens {
       btn.addEventListener('click', () => {
         const id = btn.dataset.pickMod as ModifierId;
         if (this.store.pickModifier(id)) {
-          sound.playMerge();
+          sound.playModifierPick();
           this.showToast(`${t('modToastPicked')} ${tModifierName(id)}`);
         }
       });
@@ -1852,8 +1878,9 @@ export class DomScreens {
     const onUp = (ev: PointerEvent) => {
       const drag = this.activeDrag;
       if (!drag || ev.pointerId !== pointerId) return;
+      const ghostRect = drag.ghost ? drag.ghost.getBoundingClientRect() : null;
       cleanup();
-      this.onPointerUp(drag, ev);
+      this.onPointerUp(drag, ev, ghostRect);
       // A successful drop re-renders the inventory synchronously.
       if (drag.ghost && drag.sourceEl.isConnected) this.returnGhost(drag.ghost, drag.sourceEl);
     };
@@ -1892,7 +1919,7 @@ export class DomScreens {
     if (drag.started && drag.ghost) {
       drag.ghost.style.left = `${e.clientX}px`;
       drag.ghost.style.top = `${e.clientY}px`;
-      this.highlightDropTarget(e.clientX, e.clientY, drag.item);
+      this.highlightDropTarget(e.clientX, e.clientY, drag.item, drag.ghost.getBoundingClientRect());
     }
   }
 
@@ -1985,70 +2012,187 @@ export class DomScreens {
       .forEach((el) => el.classList.remove('drop-valid', 'drop-merge', 'drop-craft', 'drop-sell'));
   }
 
-  private highlightDropTarget(x: number, y: number, dragged: PlacedItem): void {
+  private resolveDropTarget(
+    x: number,
+    y: number,
+    dragged: PlacedItem,
+    ghostRect: DOMRect | null,
+  ):
+    | { kind: 'sell'; el: HTMLElement }
+    | { kind: 'grid'; slot: HTMLElement; target: PlacedItem | null; mode: 'merge' | 'craft' | 'place' }
+    | { kind: 'bench'; slot: HTMLElement; target: PlacedItem | null; mode: 'merge' | 'craft' | 'place' }
+    | null {
+    const run = this.store.save.activeRun;
+    if (!run) return null;
+
+    const els = document.elementsFromPoint(x, y);
+    for (const el of els) {
+      if (el instanceof HTMLElement && el.dataset.sellZone) {
+        return { kind: 'sell', el };
+      }
+    }
+
+    const directSlot = els.find(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.matches('.grid-cell,.bench-cell'),
+    );
+
+    if (directSlot) {
+      if (directSlot.dataset.gridCol !== undefined && directSlot.dataset.gridRow !== undefined) {
+        const c = Number(directSlot.dataset.gridCol);
+        const r = Number(directSlot.dataset.gridRow);
+        const directTarget = getItemAt(run.items, c, r);
+        if (directTarget && directTarget.uid !== dragged.uid) {
+          if (canMerge(dragged, directTarget)) {
+            return { kind: 'grid', slot: directSlot, target: directTarget, mode: 'merge' };
+          }
+          if (canCraft(dragged, directTarget) !== null) {
+            return { kind: 'grid', slot: directSlot, target: directTarget, mode: 'craft' };
+          }
+        }
+      } else if (directSlot.dataset.benchIdx !== undefined) {
+        const idx = Number(directSlot.dataset.benchIdx);
+        const directTarget = run.bench[idx];
+        if (directTarget && directTarget.uid !== dragged.uid) {
+          if (canMerge(dragged, directTarget)) {
+            return { kind: 'bench', slot: directSlot, target: directTarget, mode: 'merge' };
+          }
+          if (canCraft(dragged, directTarget) !== null) {
+            return { kind: 'bench', slot: directSlot, target: directTarget, mode: 'craft' };
+          }
+        }
+      }
+    }
+
+    // Check full dragged weapon bounding box against all merge/craft targets so any part of a tall/wide weapon triggers merge/craft.
+    if (ghostRect && ghostRect.width > 0 && ghostRect.height > 0) {
+      let best:
+        | { kind: 'grid' | 'bench'; slot: HTMLElement; target: PlacedItem; mode: 'merge' | 'craft'; area: number }
+        | null = null;
+
+      const consider = (
+        kind: 'grid' | 'bench',
+        slot: HTMLElement,
+        target: PlacedItem | undefined,
+      ): void => {
+        if (!target || target.uid === dragged.uid) return;
+        const mode: 'merge' | 'craft' | null = canMerge(dragged, target)
+          ? 'merge'
+          : canCraft(dragged, target) !== null
+            ? 'craft'
+            : null;
+        if (!mode) return;
+        const rect = slot.getBoundingClientRect();
+        const ix = Math.max(0, Math.min(ghostRect.right, rect.right) - Math.max(ghostRect.left, rect.left));
+        const iy = Math.max(0, Math.min(ghostRect.bottom, rect.bottom) - Math.max(ghostRect.top, rect.top));
+        const area = ix * iy;
+        const cellArea = Math.max(1, rect.width * rect.height);
+        if (area / cellArea < 0.12) return;
+        if (!best || area > best.area) {
+          best = { kind, slot, target, mode, area };
+        }
+      };
+
+      this.root.querySelectorAll<HTMLElement>('.grid-cell').forEach((cell) => {
+        const c = Number(cell.dataset.gridCol);
+        const r = Number(cell.dataset.gridRow);
+        consider('grid', cell, getItemAt(run.items, c, r));
+      });
+      this.root.querySelectorAll<HTMLElement>('.bench-cell').forEach((cell) => {
+        const idx = Number(cell.dataset.benchIdx);
+        consider('bench', cell, run.bench[idx]);
+      });
+
+      if (best) {
+        const found = best as {
+          kind: 'grid' | 'bench';
+          slot: HTMLElement;
+          target: PlacedItem;
+          mode: 'merge' | 'craft';
+        };
+        return found.kind === 'grid'
+          ? { kind: 'grid', slot: found.slot, target: found.target, mode: found.mode }
+          : { kind: 'bench', slot: found.slot, target: found.target, mode: found.mode };
+      }
+    }
+
+    if (directSlot) {
+      if (directSlot.dataset.gridCol !== undefined && directSlot.dataset.gridRow !== undefined) {
+        return { kind: 'grid', slot: directSlot, target: null, mode: 'place' };
+      }
+      if (directSlot.dataset.benchIdx !== undefined) {
+        return { kind: 'bench', slot: directSlot, target: null, mode: 'place' };
+      }
+    }
+    return null;
+  }
+
+  private highlightDropTarget(
+    x: number,
+    y: number,
+    dragged: PlacedItem,
+    ghostRect: DOMRect | null = null,
+  ): void {
     this.clearDropHighlights();
     const run = this.store.save.activeRun;
     if (!run) return;
 
-    const els = document.elementsFromPoint(x, y);
-    const slot = els.find(el => el instanceof HTMLElement && el.matches('.grid-cell,.bench-cell'));
-    if (slot instanceof HTMLElement) this.previewPlacement(slot, dragged);
-    else this.clearPreview();
-    for (const el of els) {
-      if (!(el instanceof HTMLElement)) continue;
-      if (el.dataset.sellZone) {
-        el.classList.add('drop-sell');
-        return;
-      }
-      if (el.dataset.gridCol !== undefined && el.dataset.gridRow !== undefined) {
-        const c = Number(el.dataset.gridCol);
-        const r = Number(el.dataset.gridRow);
-        const target = getItemAt(run.items, c, r);
-        if (target && target.uid !== dragged.uid && canMerge(dragged, target)) {
-          for (const cell of getItemFootprint(target)) {
-            this.root
-              .querySelector(`.grid-cell[data-grid-col="${cell.col}"][data-grid-row="${cell.row}"]`)
-              ?.classList.add('drop-merge');
-          }
-          return;
-        }
-        if (target && target.uid !== dragged.uid && canCraft(dragged, target) !== null) {
-          for (const cell of getItemFootprint(target)) {
-            this.root
-              .querySelector(`.grid-cell[data-grid-col="${cell.col}"][data-grid-row="${cell.row}"]`)
-              ?.classList.add('drop-craft');
-          }
-          return;
-        }
-        const sz = getItemSize(dragged.defId);
-        const anchor = clampAnchor(c, r, sz.width, sz.height, run.gridTier);
-        for (let dr = 0; dr < sz.height; dr++) {
-          for (let dc = 0; dc < sz.width; dc++) {
-            this.root
-              .querySelector(`.grid-cell[data-grid-col="${anchor.col + dc}"][data-grid-row="${anchor.row + dr}"]`)
-              ?.classList.add('drop-valid');
-          }
+    const resolved = this.resolveDropTarget(x, y, dragged, ghostRect);
+    if (!resolved) {
+      this.clearPreview();
+      return;
+    }
+    if (resolved.kind === 'sell') {
+      this.clearPreview();
+      resolved.el.classList.add('drop-sell');
+      return;
+    }
+
+    this.previewPlacement(resolved.slot, dragged);
+
+    if (resolved.kind === 'grid') {
+      if (resolved.target && resolved.mode === 'merge') {
+        for (const cell of getItemFootprint(resolved.target)) {
+          this.root
+            .querySelector(`.grid-cell[data-grid-col="${cell.col}"][data-grid-row="${cell.row}"]`)
+            ?.classList.add('drop-merge');
         }
         return;
       }
-      if (el.dataset.benchIdx !== undefined) {
-        const idx = Number(el.dataset.benchIdx);
-        const target = run.bench[idx];
-        if (target && target.uid !== dragged.uid && canMerge(dragged, target)) {
-          el.classList.add('drop-merge');
-        } else if (target && target.uid !== dragged.uid && canCraft(dragged, target) !== null) {
-          el.classList.add('drop-craft');
-        } else {
-          el.classList.add('drop-valid');
+      if (resolved.target && resolved.mode === 'craft') {
+        for (const cell of getItemFootprint(resolved.target)) {
+          this.root
+            .querySelector(`.grid-cell[data-grid-col="${cell.col}"][data-grid-row="${cell.row}"]`)
+            ?.classList.add('drop-craft');
         }
         return;
       }
+      const c = Number(resolved.slot.dataset.gridCol);
+      const r = Number(resolved.slot.dataset.gridRow);
+      const sz = getItemSize(dragged.defId);
+      const anchor = clampAnchor(c, r, sz.width, sz.height, run.gridTier);
+      for (let dr = 0; dr < sz.height; dr++) {
+        for (let dc = 0; dc < sz.width; dc++) {
+          this.root
+            .querySelector(`.grid-cell[data-grid-col="${anchor.col + dc}"][data-grid-row="${anchor.row + dr}"]`)
+            ?.classList.add('drop-valid');
+        }
+      }
+      return;
+    }
+
+    if (resolved.mode === 'merge') {
+      resolved.slot.classList.add('drop-merge');
+    } else if (resolved.mode === 'craft') {
+      resolved.slot.classList.add('drop-craft');
+    } else {
+      resolved.slot.classList.add('drop-valid');
     }
   }
 
   private onPointerUp(
     drag: NonNullable<DomScreens['activeDrag']>,
     e: PointerEvent,
+    ghostRect: DOMRect | null = null,
   ): void {
     if (!drag.started) {
       sound.playClick();
@@ -2056,23 +2200,18 @@ export class DomScreens {
       return;
     }
 
-    const els = document.elementsFromPoint(e.clientX, e.clientY);
-    for (const el of els) {
-      if (!(el instanceof HTMLElement)) continue;
-      if (el.dataset.sellZone) {
-        const res = this.store.sellItem(drag.uid);
-        if (res.ok) {
-          sound.playSell();
-        } else {
-          this.showToast(t('toastCantSellLast'));
-        }
-        return;
+    const resolved = this.resolveDropTarget(e.clientX, e.clientY, drag.item, ghostRect);
+    if (!resolved) return;
+    if (resolved.kind === 'sell') {
+      const res = this.store.sellItem(drag.uid);
+      if (res.ok) {
+        sound.playSell();
+      } else {
+        this.showToast(t('toastCantSellLast'));
       }
-      if (el.dataset.gridCol !== undefined || el.dataset.benchIdx !== undefined) {
-        this.placeItem(drag.item, el);
-        return;
-      }
+      return;
     }
+    this.placeItem(drag.item, resolved.slot);
   }
 
   private placeItem(source: PlacedItem, slot: HTMLElement): void {

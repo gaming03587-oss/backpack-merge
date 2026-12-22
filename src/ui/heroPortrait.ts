@@ -1,4 +1,5 @@
 import type { HeroClassId } from '../types';
+import { getRigAtlas } from './sprites';
 
 // Common silhouette and lighting keep the three class badges legible at 48px.
 const portraits: Record<HeroClassId, string> = {
@@ -39,10 +40,13 @@ const portraits: Record<HeroClassId, string> = {
 
 export function heroPortrait(id: HeroClassId): string {
   const slot = { knight: 0, rogue: 1, alchemist: 2 }[id];
-  return `<svg class="hero-portrait" viewBox="0 0 84 82" aria-hidden="true">
+  if (!getRigAtlas()) {
+    return `<svg class="hero-portrait" viewBox="0 0 84 82" aria-hidden="true">
     <g stroke="#19111a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${portraits[id]}</g>
-    <svg x="0" y="0" width="84" height="82" viewBox="${slot * 160} 0 160 192" preserveAspectRatio="none">
-      <rect x="${slot * 160}" width="160" height="192" fill="#180f15"/>
+  </svg>`;
+  }
+  return `<svg class="hero-portrait" viewBox="0 0 84 82" aria-hidden="true">
+    <svg x="0" y="0" width="84" height="82" viewBox="${slot * 160 + 2} 2 156 188" preserveAspectRatio="xMidYMid slice">
       <image href="./assets/rig.webp" width="640" height="1152"/>
     </svg>
   </svg>`;

@@ -1007,58 +1007,62 @@ export class GameStore {
       return { changed: true };
     }
 
-    // 3) Если перекрыт ровно 1 предмет — пробуем мердж/крафт/своп
-    if (overlaps.length === 1) {
-      const target = overlaps[0];
-      if (canMerge(src.item, target)) {
+    // 3) Если среди перекрытых есть цель для мерджа/крафта — выполняем даже при перекрытии >1 предмета
+    const mergeTarget = overlaps.find((t) => canMerge(src.item, t));
+    if (mergeTarget) {
+      if (src.from === 'grid') run.items.splice(src.index, 1);
+      else run.bench.splice(src.index, 1);
+      const tIdx = run.items.findIndex((i) => i.uid === mergeTarget.uid);
+      const merged = mergeItems(src.item, mergeTarget);
+      run.items[tIdx] = merged;
+      this.selectedItemUid = merged.uid;
+      this.persist();
+      this.notify();
+      return { merged: true, changed: true };
+    }
+
+    const craftTarget = overlaps.find((t) => canCraft(src.item, t) !== null);
+    if (craftTarget) {
+      const craftResult = canCraft(src.item, craftTarget)!;
+      const resSize = getItemSize(craftResult);
+      const ignore = new Set([src.item.uid, craftTarget.uid]);
+      const spot = findBestPlacementNear(
+        run.items,
+        craftTarget.col,
+        craftTarget.row,
+        resSize.width,
+        resSize.height,
+        run.gridTier,
+        ignore,
+      );
+      if (spot) {
         if (src.from === 'grid') run.items.splice(src.index, 1);
         else run.bench.splice(src.index, 1);
-        const tIdx = run.items.findIndex((i) => i.uid === target.uid);
-        const merged = mergeItems(src.item, target);
-        run.items[tIdx] = merged;
-        this.selectedItemUid = merged.uid;
+        const tIdx = run.items.findIndex((i) => i.uid === craftTarget.uid);
+        const crafted = craftItems(src.item, craftTarget, craftResult, spot.col, spot.row);
+        run.items[tIdx] = crafted;
+        this.selectedItemUid = crafted.uid;
         this.persist();
         this.notify();
-        return { merged: true, changed: true };
+        return { crafted: craftResult, changed: true };
       }
+      if (run.bench.length < BENCH_MAX_SLOTS || src.from === 'bench') {
+        if (src.from === 'grid') run.items.splice(src.index, 1);
+        else run.bench.splice(src.index, 1);
+        const tIdx = run.items.findIndex((i) => i.uid === craftTarget.uid);
+        run.items.splice(tIdx, 1);
+        const crafted = craftItems(src.item, craftTarget, craftResult, -1, -1);
+        run.bench.push(crafted);
+        this.selectedItemUid = crafted.uid;
+        this.persist();
+        this.notify();
+        return { crafted: craftResult, changed: true };
+      }
+    }
 
-      const craftResult = canCraft(src.item, target);
-      if (craftResult) {
-        const resSize = getItemSize(craftResult);
-        const ignore = new Set([src.item.uid, target.uid]);
-        const spot = findBestPlacementNear(
-          run.items,
-          target.col,
-          target.row,
-          resSize.width,
-          resSize.height,
-          run.gridTier,
-          ignore,
-        );
-        if (spot) {
-          if (src.from === 'grid') run.items.splice(src.index, 1);
-          else run.bench.splice(src.index, 1);
-          const tIdx = run.items.findIndex((i) => i.uid === target.uid);
-          const crafted = craftItems(src.item, target, craftResult, spot.col, spot.row);
-          run.items[tIdx] = crafted;
-          this.selectedItemUid = crafted.uid;
-          this.persist();
-          this.notify();
-          return { crafted: craftResult, changed: true };
-        }
-        if (run.bench.length < BENCH_MAX_SLOTS || src.from === 'bench') {
-          if (src.from === 'grid') run.items.splice(src.index, 1);
-          else run.bench.splice(src.index, 1);
-          const tIdx = run.items.findIndex((i) => i.uid === target.uid);
-          run.items.splice(tIdx, 1);
-          const crafted = craftItems(src.item, target, craftResult, -1, -1);
-          run.bench.push(crafted);
-          this.selectedItemUid = crafted.uid;
-          this.persist();
-          this.notify();
-          return { crafted: craftResult, changed: true };
-        }
-      }
+    // 4) Если перекрыт ровно 1 предмет — пробуем своп
+    if (overlaps.length === 1) {
+      const target = overlaps[0];
 
       // Своп: проверяем, влезают ли оба
       const targetSize = getItemSize(target.defId);
