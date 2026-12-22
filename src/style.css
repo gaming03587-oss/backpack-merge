@@ -3436,3 +3436,37 @@ body.in-battle::after {
     height: 34px;
   }
 }
+
+/* Extend the arena's oak frame and warm/cool split into the cover. */
+.menu-screen {
+  background-color: #422b423d;
+  background-blend-mode: color;
+}
+.menu-scrim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 48% 32%, #ffb53947, transparent 40%),
+    radial-gradient(ellipse at 90% 16%, #43839630, transparent 48%),
+    linear-gradient(30deg, #250e0661, transparent 48%);
+}
+.menu-scrim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  --brace: #130c0e 0 34%, #583820 35% 36%, #2f1e18 37% 42%, #d5994d66 43%, transparent 44%;
+  background: linear-gradient(135deg, var(--brace)) left top,
+              linear-gradient(225deg, var(--brace)) right top;
+  background-size: min(9vw, 144px) min(10vw, 126px);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 30px #0e080a88;
+}
+#ui-root.battle-mode::before {
+  content: '';
+  position: fixed;
+  inset: auto 0 0;
+  height: min(15vh, 118px);
+  background: linear-gradient(transparent, #100a0d99 64%, #080609);
+  pointer-events: none;
+}

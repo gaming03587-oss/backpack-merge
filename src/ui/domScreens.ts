@@ -1,4 +1,6 @@
-import { getEnemyArchetype } from './fighterArt';
+import { getRigAtlas, getGearAtlas } from './sprites';
+import { lights } from './biomeBackdrops';
+import { drawFighterSprite, getEnemyArchetype, getEnemyPortraitSvg } from './fighterArt';
 import { heroPortrait } from './heroPortrait';
 import { WAVES_PER_BIOME, formatLoopNumeral, getBiomeForWave, getLoopNumber, type BiomeId } from '../config/biomes';
 import { sound } from '../audio/sound';
@@ -27,6 +29,7 @@ import {
 import { CRAFT_RECIPES } from '../config/recipes';
 import {
   getLang,
+  formatStat,
   t,
   tBiomeName,
   tEnemyName,
@@ -72,85 +75,45 @@ function waveTrail(wave: number): string {
   return `<div class="wave-trail" role="img" aria-label="${t('boss')} · ${t('wave')} ${wave - current + WAVES_PER_BIOME - 1}">${nodes.join('')}</div>`;
 }
 
+function currencySuffix(): string {
+  return getLang() === 'ru' ? ' з.' : getLang() === 'tr' ? ' a.' : 'g';
+}
+
 const MIN_ITEM_COST = Math.min(...Object.values(ITEMS).map((i) => i.shopCost));
 
-function getPrepFoeSvg(biome: BiomeId, isBoss: boolean, wave: number): string {
+// Crop the actual lit rig once for each encounter art variant.
+const portraits = new Map<string, string>();
+
+function getPrepFoePortrait(biome: BiomeId, isBoss: boolean, wave: number): string {
   const arch = getEnemyArchetype(biome, wave);
-  const bg =
-    biome === 'tavern'
-      ? '#2f2217'
-      : biome === 'crypt'
-        ? '#182430'
-        : biome === 'forest'
-          ? '#16291e'
-          : '#2d1417';
-  const rim = isBoss ? '#e5b54f' : '#6e563b';
-  const crown = isBoss
-    ? '<path d="M11 12L14 5l5 4.5L22 4l3 5.5L30 5l3 7z" fill="#e5b54f" stroke="#160d07" stroke-width="1.3" stroke-linejoin="round"/>'
-    : '';
+  const key = biome + (isBoss ? '-boss' : arch);
+  const cached = getGearAtlas() && getRigAtlas() && portraits.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return getEnemyPortraitSvg(biome, isBoss, wave);
 
-  let silhouette = '';
-  if (isBoss && biome === 'forest') {
-    silhouette = `
-      <path d="M10 39Q13 24 22 24T34 39" fill="#236244" stroke="#0a160d" stroke-width="2"/>
-      <path d="M16 19L7 6M11 12L14 6M28 19L37 6M33 12L30 6" fill="none" stroke="#decc9b" stroke-width="2.6" stroke-linecap="round"/>
-      <circle cx="22" cy="23" r="11" fill="#143624" stroke="#0a160d" stroke-width="1.8"/>
-      <path d="M14 21Q22 12 30 21L25 31H19Z" fill="#e8e0cc" stroke="#0a160d" stroke-width="1.6"/>
-      <path d="M17 22L20 24M27 22L24 24" stroke="#17662b" stroke-width="3" stroke-linecap="round"/>
-      <path d="M17 22L20 24M27 22L24 24" stroke="#83ff83" stroke-width="1.4"/>
-    `;
-  } else if (isBoss && (biome === 'crypt' || biome === 'citadel')) {
-    const frost = biome === 'crypt';
-    const trim = frost ? '#92bfda' : '#f6ac40';
-    silhouette = `
-      <path d="M6 39L9 28L22 24L35 28L38 39" fill="${frost ? '#29415f' : '#70202a'}" stroke="#160d07" stroke-width="2"/>
-      <path d="M16 18Q6 16 7 6L17 14H27L37 6Q38 16 28 18" fill="${trim}" stroke="#160d07" stroke-width="1.5"/>
-      <path d="M11 17L22 12L33 17L30 28L22 33L14 28Z" fill="${frost ? '#3a536b' : '#3d1c23'}" stroke="#100b09" stroke-width="2"/>
-      <path d="M14 20L20 22M30 20L24 22" stroke="${frost ? '#63f2ff' : '#ffaa2b'}" stroke-width="2.6"/>
-      <path d="M22 26L26 32L22 38L18 32Z" fill="${trim}" stroke="#160d07" stroke-width="1.5"/>
-    `;
-  } else if (arch === 'skeleton') {
-    silhouette = `
-      <path d="M13 39c1-7 4-11 9-11s8 4 9 11" fill="#2c3947" stroke="#160d07" stroke-width="1.6"/>
-      <path d="M14 20c0-5.5 3.6-9 8-9s8 3.5 8 9c0 3-1.4 5-2.6 5.8V29h-10.8v-3.2C15.4 25 14 23 14 20z" fill="#d8e0e6" stroke="#160d07" stroke-width="1.6" stroke-linejoin="round"/>
-      <ellipse cx="18.5" cy="20" rx="2.6" ry="2.2" fill="#0d151d"/>
-      <ellipse cx="25.5" cy="20" rx="2.6" ry="2.2" fill="#0d151d"/>
-      <circle cx="18.7" cy="20" r="1.2" fill="#5cf2ff"/>
-      <circle cx="25.3" cy="20" r="1.2" fill="#5cf2ff"/>
-      <path d="M21 23l1-1.6 1 1.6z" fill="#0d151d"/>
-    `;
-  } else if (arch === 'demon') {
-    silhouette = `
-      <path d="M14 15L8 7l8 4M30 15l6-8-8 4" fill="#c99636" stroke="#160d07" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="M12 39c1.2-7.5 4.5-11 10-11s8.8 3.5 10 11" fill="#5a1820" stroke="#160d07" stroke-width="1.6"/>
-      <circle cx="22" cy="21" r="8.5" fill="#3a1a21" stroke="#160d07" stroke-width="1.6"/>
-      <polygon points="15.5,19 20.5,20.5 16.5,22" fill="#ff9e33"/>
-      <polygon points="28.5,19 23.5,20.5 27.5,22" fill="#ff9e33"/>
-    `;
-  } else if (arch === 'brute') {
-    silhouette = `
-      <path d="M9 39c1.5-8 5.5-12 13-12s11.5 4 13 12" fill="#46663c" stroke="#160d07" stroke-width="1.6"/>
-      <circle cx="22" cy="21" r="9" fill="#5f8a52" stroke="#160d07" stroke-width="1.6"/>
-      <path d="M15 26l2.5-4 2 4M29 26l-2.5-4-2 4" fill="#f0e6cc" stroke="#160d07" stroke-width="1.1"/>
-      <rect x="16" y="18.5" width="4.2" height="2.4" rx="1" fill="#ff9c33"/>
-      <rect x="23.8" y="18.5" width="4.2" height="2.4" rx="1" fill="#ff9c33"/>
-    `;
-  } else {
-    silhouette = `
-      <path d="M15 19L5 13l9 11M29 19l10-6-9 11" fill="#73994b" stroke="#160d07" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="M13 39c1.2-7 4-10.5 9-10.5s7.8 3.5 9 10.5" fill="#634022" stroke="#160d07" stroke-width="1.6"/>
-      <ellipse cx="22" cy="21.5" rx="8.5" ry="7.8" fill="#7ca651" stroke="#160d07" stroke-width="1.6"/>
-      <polygon points="15.5,19.5 20.5,21 16.5,22.5" fill="#ffd04d"/>
-      <polygon points="28.5,19.5 23.5,21 27.5,22.5" fill="#ffd04d"/>
-      <path d="M18.5 25.5l1.5 2 2-1.2 2 1.2 1.5-2" fill="none" stroke="#160d07" stroke-width="1.3" stroke-linejoin="round"/>
-    `;
-  }
-
-  return `<svg class="foe-portrait${isBoss ? ' is-boss' : ''}" viewBox="0 0 44 44" aria-hidden="true">
-    <rect x="2" y="2" width="40" height="40" rx="8" fill="${bg}" stroke="${rim}" stroke-width="2.2"/>
-    ${silhouette}
-    ${crown}
-  </svg>`;
+  const {key: color, rim, bounce} = lights[biome];
+  const halo = ctx.createRadialGradient(64, 57, 8, 64, 57, 80);
+  halo.addColorStop(0, color);
+  halo.addColorStop(1, '#110e19');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, 128, 128);
+  const headHeight = isBoss
+    ? { tavern: 85, crypt: 92, forest: 103, citadel: 92 }[biome]
+    : { goblin: 61, brute: 74, skeleton: 72, demon: 80 }[arch];
+  const scale = isBoss || arch === 'demon' ? 1.67 : 2.14;
+  drawFighterSprite(ctx, {
+    x: 70, y: 65 + headHeight * scale, scale: scale / (isBoss ? 1.12 : 1),
+    isHero: false, isBoss, wave, biome, animTime: 0, reduced: true,
+    attackPhase: 0, attackStyle: 'slash', recoil: 0, block: 0, hitFlash: 0,
+    death: 0, isPoisoned: false, hasArmor: false,
+    light: { key: color, rim, bounce, dx: -0.75, dy: -0.66, intensity: 0.85 },
+  });
+  const html = `<img class="foe-portrait${isBoss ? ' is-boss' : ''}" alt="" src="${canvas.toDataURL()}">`;
+  if (getGearAtlas() && getRigAtlas()) portraits.set(key, html);
+  return html;
 }
 
 type UiIconName =
@@ -215,8 +178,22 @@ export function uiIcon(name: UiIconName, large = false): string {
   }
 }
 
+const paintedItems: Partial<Record<ItemId, number>> = {
+  sword: 8, dagger: 9, flame_blade: 10, poison_staff: 12, shield: 15,
+};
+
 export function getItemSvg(defId: ItemId): string {
-  return getItemArtSvg(defId);
+  const frame = paintedItems[defId];
+  if (frame === undefined) return getItemArtSvg(defId);
+  const x = (frame % 4) * 160;
+  const y = Math.floor(frame / 4) * 192;
+  const width = frame === 15 ? 134 : 84;
+  const tall = ITEMS[defId].height > ITEMS[defId].width;
+  return `<svg class="item-svg${tall ? ' item-svg-tall' : ''}" viewBox="${tall ? '24 0 144 192' : '0 0 192 192'}" aria-hidden="true">
+    <svg overflow="hidden" x="${96 - width / 2}" width="${width}" height="192" viewBox="${x} ${y} 160 192" preserveAspectRatio="none">
+      <image href="./assets/kit.webp" width="640" height="768"/>
+    </svg>
+  </svg>`;
 }
 
 export function getModifierSvg(id: ModifierId): string {
@@ -922,9 +899,9 @@ export class DomScreens {
     const update = (now: number) => {
       if (!label.isConnected) return;
       const t = Math.max(0, Math.min(1, (now - begin) / 230));
-      label.textContent = Math.round(start + (gold - start) * t * (2 - t)) + 'g';
+      label.textContent = String(Math.round(start + (gold - start) * t * (2 - t)));
       if (t < 1 && !document.documentElement.classList.contains('game-paused')) requestAnimationFrame(update);
-      else label.textContent = gold + 'g';
+      else label.textContent = String(gold);
     };
     update(begin);
   }
@@ -935,7 +912,7 @@ export class DomScreens {
     const notice = document.createElement('div');
     notice.className = 'sale-notice';
     notice.setAttribute('role', 'status');
-    notice.innerHTML = `<span>${tItemName(sale.defId)} · +${sale.refund}g</span>
+    notice.innerHTML = `<span>${tItemName(sale.defId)} · +${sale.refund}${currencySuffix()}</span>
       <button class="btn btn-brass btn-sm" data-action="undo-sale">${t('undoSale')}</button>`;
     notice.querySelector('button')!.addEventListener('click', () => {
       if (this.store.undoSale()) sound.playDrop(sale.defId);
@@ -976,7 +953,7 @@ export class DomScreens {
       const changes = next.map((value, i) => {
         const delta = Math.round((value - current[i]) * 10) / 10;
         if (!delta) return '';
-        return `<span class="${delta > 0 ? 'gain' : 'loss'}">${labels[i]} ${delta > 0 ? '+' : ''}${delta}/${t('sec')}</span>`;
+        return `<span class="${delta > 0 ? 'gain' : 'loss'}">${labels[i]} ${delta > 0 ? '+' : ''}${formatStat(delta)}/${t('sec')}</span>`;
       }).join('');
       label.innerHTML = changes || t('noDelta');
     } else {
@@ -1071,7 +1048,7 @@ export class DomScreens {
             ? `<span class="item-size-tag">${def.width}×${def.height}</span>`
             : '';
         const lvClass = slot.level >= 3 ? 'shop-card-lv3' : 'shop-card-lv2';
-        const lvTag = slot.level > 1 ? ` <span class="${lvClass}">L${slot.level}</span>` : '';
+        const lvTag = slot.level > 1 ? ` <span class="${lvClass}">${t('lvl')}${slot.level}</span>` : '';
         return `
           <div class="shop-slot-wrap">
             <button class="shop-card ${canAfford ? '' : 'cant-afford'}${isLocked ? ' is-locked' : ''}${canMergeOwned ? ' can-merge' : ''}${canCraftOwned ? ' can-craft' : ''}" data-buy-slot="${idx}">
@@ -1080,7 +1057,7 @@ export class DomScreens {
               ${sizeTag}
               <div class="shop-card-icon">${getItemSvg(slot.defId)}</div>
               <div class="shop-card-name">${tItemName(slot.defId)}${lvTag}</div>
-              <div class="shop-card-price">${uiIcon('coin')} ${def.shopCost}g</div>
+              <div class="shop-card-price">${uiIcon('coin')} ${def.shopCost}</div>
             </button>
             <button class="shop-lock-btn${isLocked ? ' is-locked' : ''}" data-lock-slot="${idx}" aria-label="${t('lockOffer')} · ${tItemName(slot.defId)}" aria-pressed="${isLocked}">
               ${uiIcon(isLocked ? 'lock_closed' : 'lock_open')}
@@ -1124,10 +1101,10 @@ export class DomScreens {
     const [dps, armPerSec, healPerSec, poisonPerSec] = this.buildRates(run.items);
     const buildStatsHtml = `
       <div class="build-stats-bar">
-        ${dps > 0 || !poisonPerSec ? `<span class="bs-chip bs-dps">${uiIcon('swords')} ${dps.toFixed(1)}/${t('sec')}</span>` : ''}
-        ${armPerSec > 0 ? `<span class="bs-chip bs-arm">${uiIcon('shield_hp')} ${armPerSec.toFixed(1)}/${t('sec')}</span>` : ''}
-        ${healPerSec > 0 ? `<span class="bs-chip bs-heal">+${healPerSec.toFixed(1)} ${t('hpShort')}/${t('sec')}</span>` : ''}
-        ${poisonPerSec > 0 ? `<button class="bs-chip bs-psn" data-action="poison-info" title="${t('poisonHint')}">+${poisonPerSec.toFixed(1)} ${t('poisonLabel')}/${t('sec')} ⓘ</button>` : ''}
+        ${dps > 0 || !poisonPerSec ? `<span class="bs-chip bs-dps">${uiIcon('swords')} ${formatStat(dps, 1)}/${t('sec')}</span>` : ''}
+        ${armPerSec > 0 ? `<span class="bs-chip bs-arm">${uiIcon('shield_hp')} ${formatStat(armPerSec, 1)}/${t('sec')}</span>` : ''}
+        ${healPerSec > 0 ? `<span class="bs-chip bs-heal">+${formatStat(healPerSec, 1)} ${t('hpShort')}/${t('sec')}</span>` : ''}
+        ${poisonPerSec > 0 ? `<button class="bs-chip bs-psn" data-action="poison-info" title="${t('poisonHint')}">+${formatStat(poisonPerSec, 1)} ${t('poisonLabel')}/${t('sec')} ⓘ</button>` : ''}
       </div>
     `;
 
@@ -1232,15 +1209,15 @@ export class DomScreens {
 
           <div class="prep-right">
             <div class="foe-strip${enemy.isBoss ? ' is-boss' : ''}">
-              ${getPrepFoeSvg(biome.id, enemy.isBoss, run.wave)}
+              ${getPrepFoePortrait(biome.id, enemy.isBoss, run.wave)}
               <div class="foe-meta">
                 <span class="foe-name">${t('enemy')}: <strong>${enemyName}</strong></span>
                 <span class="foe-stats">
                   <span>${enemy.maxHp} ${t('hpShort')}</span>
                   <span>·</span>
-                  <span>${enemy.attack} ${t('dmgShort')}/${enemy.cooldown}${t('sec')}</span>
+                  <span>${enemy.attack} ${t('dmgShort')} / ${formatStat(enemy.cooldown)} ${t('sec')}</span>
                   <span>·</span>
-                  <span class="foe-stat-gold">+${enemy.goldReward + modGoldBonus}g</span>
+                  <span class="foe-stat-gold">+${enemy.goldReward + modGoldBonus}${currencySuffix()}</span>
                 </span>
               </div>
               ${waveTrail(run.wave)}
@@ -1252,17 +1229,17 @@ export class DomScreens {
                   <span class="shop-title">${t('shopTitle')}</span>
                   ${adChipsHtml}
                 </div>
-                <div class="purse-badge">${uiIcon('coin', true)} <span data-gold>${run.gold}g</span></div>
+                <div class="purse-badge">${uiIcon('coin', true)} <span data-gold>${run.gold}</span></div>
               </div>
 
               <div class="shop-slots${tutShopLit}">${shopHtml}</div>
 
               <div class="shop-actions">
                 <button class="btn btn-sm" data-action="reroll" ${run.gold < rerollCost || allSlotsLocked ? 'disabled' : ''}>
-                  ${uiIcon('reroll')} ${rerollCost === 0 ? t('free') : `${rerollCost}g`}
+                  ${uiIcon('reroll')} ${rerollCost === 0 ? t('free') : `${rerollCost}${currencySuffix()}`}
                 </button>
                 <button class="btn btn-sm" data-action="expand" ${expandCost === null || run.gold < expandCost ? 'disabled' : ''}>
-                  ${uiIcon('pack')} ${expandCost === null ? t('expandMax') : `${t('expandGrid')} ${expandCost}g`}
+                  ${uiIcon('pack')} ${expandCost === null ? t('expandMax') : `${t('expandGrid')} ${expandCost}${currencySuffix()}`}
                 </button>
                 <button class="btn btn-primary${emptyBag ? ' btn-muted' : ''}" data-action="battle"${tutStep !== null ? ' disabled' : ''}${emptyBag ? ' aria-disabled="true"' : ''}>
                   ${uiIcon('swords')} ${t('toBattle')}
@@ -1577,7 +1554,7 @@ export class DomScreens {
             </div>
             <div class="loop-bonus-row">
               <span>${t('loopBonusGold')}</span>
-              <strong style="color:var(--gold)">+${info.bonusGold}g</strong>
+              <strong style="color:var(--gold)">+${info.bonusGold}${currencySuffix()}</strong>
             </div>
             <div class="loop-bonus-note">${shopLine}</div>
           </div>
@@ -1635,20 +1612,20 @@ export class DomScreens {
     if (def.id === 'power_rune') {
       statShort = `${t('aura')} +${power}%`;
     } else if (isArmor(def.id)) {
-      statShort = `+${power} ${t('armorLabel')} · ${def.cooldown}${t('sec')}`;
+      statShort = `+${power} ${t('armorLabel')} · ${formatStat(def.cooldown)} ${t('sec')}`;
     } else if (isHeal(def.id)) {
-      statShort = `+${power} ${t('hpShort')} · ${def.cooldown}${t('sec')}`;
+      statShort = `+${power} ${t('hpShort')} · ${formatStat(def.cooldown)} ${t('sec')}`;
     } else if (def.id === 'poison_staff') {
-      statShort = `+${power} ${t('poisonLabel')} · ${def.cooldown}${t('sec')}`;
+      statShort = `+${power} ${t('poisonLabel')} · ${formatStat(def.cooldown)} ${t('sec')}`;
     } else {
-      statShort = `${power} ${t('dmgShort')} · ${def.cooldown}${t('sec')}`;
+      statShort = `${power} ${t('dmgShort')} · ${formatStat(def.cooldown)} ${t('sec')}`;
     }
 
     const tip = document.createElement('div');
     tip.className = 'shop-tooltip';
     tip.innerHTML = `
       <div class="shop-tooltip-head">
-        <span>${tItemName(def.id)} L${slot.level}</span>
+        <span>${tItemName(def.id)} ${t('lvl')}${slot.level}</span>
         <span class="shop-tooltip-stat">${statShort}</span>
       </div>
       <div class="shop-tooltip-syn">${tItemSynergy(def.id)}</div>
@@ -1745,6 +1722,8 @@ export class DomScreens {
         : `${stats ? stats.finalPower : ''}`;
     const selectedClass = item.uid === this.store.selectedItemUid ? ' is-selected' : '';
     const mergedClass = item.uid === this.lastMergedUid ? ' just-merged' : '';
+    const pair = run.shopSlots.some(slot => slot && canMerge(item, slot)) ||
+      [...run.items, ...run.bench].some(other => other.uid !== item.uid && canMerge(item, other));
     const craftedClass = def.crafted ? ' is-crafted' : '';
     const sizeTag =
       !onGrid && (def.width > 1 || def.height > 1)
@@ -1752,8 +1731,9 @@ export class DomScreens {
         : '';
 
     return `
-      <div class="item-card lv-${item.level}${selectedClass}${mergedClass}${craftedClass}" data-uid="${item.uid}">
-        <span class="item-lv">L${item.level}</span>
+      <div class="item-card lv-${item.level}${selectedClass}${mergedClass}${craftedClass}${pair ? ' has-pair' : ''}" data-uid="${item.uid}">
+        <span class="item-lv">${t('lvl')}${item.level}</span>
+        ${pair ? '<span class="pair-pip" aria-hidden="true">▲</span>' : ''}
         ${sizeTag}
         ${stats?.hasSynergy ? '<span class="item-syn-pip"></span>' : ''}
         ${getItemSvg(item.defId)}
@@ -1794,12 +1774,12 @@ export class DomScreens {
     const statText =
       def.id === 'power_rune'
         ? `${t('aura')} +${stats.finalPower}%`
-        : `${stats.finalPower} · ${t('cd')} ${stats.cooldown}${t('sec')}${stats.critChance > 0 ? ` · ${t('crit')} ${Math.round(stats.critChance * 100)}%` : ''}`;
+        : `${stats.finalPower} · ${t('cd')} ${formatStat(stats.cooldown)} ${t('sec')}${stats.critChance > 0 ? ` · ${t('crit')} ${Math.round(stats.critChance * 100)}%` : ''}`;
 
     return `
       <div class="inspector-head">
-        <span>${tItemName(def.id)} L${selected.level} <span class="inspector-meta">${statText}</span></span>
-        <span class="inspector-sell">${t('sellPrice')} ${sellPrice}g</span>
+        <span>${tItemName(def.id)} ${t('lvl')}${selected.level} <span class="inspector-meta">${statText}</span></span>
+        <span class="inspector-sell">${t('sellPrice')} ${sellPrice}${currencySuffix()}</span>
       </div>
       <div class="inspector-syn ${stats.hasSynergy ? 'is-active' : ''}">
         ${stats.hasSynergy ? `[${t('synergyActive')}] ` : ''}${tItemSynergy(def.id)}
@@ -1943,7 +1923,7 @@ export class DomScreens {
       if (refundEl) refundEl.textContent = '×';
     } else {
       delete zone.dataset.invalid;
-      if (refundEl) refundEl.textContent = `+${getSellPrice(item.investedGold)}g`;
+      if (refundEl) refundEl.textContent = `+${getSellPrice(item.investedGold)}${currencySuffix()}`;
     }
   }
 
@@ -2151,7 +2131,7 @@ export class DomScreens {
         : `${t('beltLabel')} ${Number(benchIdx) + 1}`;
       slot.tabIndex = index === 0 ? 0 : -1;
       slot.setAttribute('role', 'button');
-      slot.setAttribute('aria-label', item ? `${label} · ${tItemName(item.defId)} L${item.level}` : label);
+      slot.setAttribute('aria-label', item ? `${label} · ${tItemName(item.defId)} ${t('lvl')}${item.level}` : label);
       slot.setAttribute('aria-description', t('moveHelp'));
       slot.addEventListener('focus', () => {
         if (held) this.previewPlacement(slot, held);
@@ -2221,7 +2201,7 @@ export class DomScreens {
         return `
           <div class="dock-item lv-${it.level}${isPassive ? ' is-passive' : ''}" data-dock-uid="${it.uid}">
             ${getItemSvg(it.defId)}
-            ${it.level > 1 ? `<span class="dock-lv">L${it.level}</span>` : ''}
+            ${it.level > 1 ? `<span class="dock-lv">${t('lvl')}${it.level}</span>` : ''}
             ${isPassive ? '' : '<div class="dock-cd-mask"></div>'}
           </div>
         `;
@@ -2230,10 +2210,11 @@ export class DomScreens {
 
     const battleInert = this.store.pendingRevive ? ' inert' : '';
     this.root.innerHTML = `
-      <div class="battle-hud"${battleInert}>
-        <div class="battle-banner">
+      <div class="battle-hud" style="--biome:${biome.accentColor}"${battleInert}>
+        <div class="battle-banner${enemy.isBoss ? ' is-boss' : ''}">
           ${enemy.isBoss ? uiIcon('crown') : ''}
           <span>${tBiomeName(biome.id)} · ${t('loopLabel')} ${loopNum} · ${enemy.isBoss ? t('boss') : t('wave')} ${run.wave}</span>
+          ${waveTrail(run.wave)}
         </div>
         <div class="prep-header-right">
           <button class="btn btn-sm interactive" data-action="speed">
@@ -2244,7 +2225,7 @@ export class DomScreens {
           </button>
         </div>
       </div>
-      ${dockHtml ? `<div class="battle-dock" style="--count:${activeItems.length}"${battleInert}>${dockHtml}</div>` : ''}
+      ${dockHtml ? `<div class="battle-dock${activeItems.length <= 6 ? ' compact-loadout' : ''}" style="--count:${activeItems.length};--biome:${biome.accentColor}"${battleInert}>${dockHtml}</div>` : ''}
       ${reviveModal}
     `;
 

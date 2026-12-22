@@ -52,6 +52,12 @@ export function getLang(): Lang {
   return currentLang;
 }
 
+// Combat readouts update each frame. Keep decimal formatting cheap and consistent.
+export function formatStat(value: number, precision?: number): string {
+  const raw = precision === undefined ? String(value) : value.toFixed(precision);
+  return currentLang === 'en' ? raw : raw.replace('.', ',');
+}
+
 export function toggleLang(): Lang {
   const idx = LANG_CYCLE.indexOf(currentLang);
   currentLang = LANG_CYCLE[(idx + 1) % LANG_CYCLE.length];
@@ -109,7 +115,7 @@ const STRINGS = {
     emptyBagHint: 'Перетащи предмет с пояса в рюкзак',
     sell: 'Скупщик',
     sold: 'Пусто',
-    free: '0g',
+    free: '0 з.',
     expandMax: 'Макс.',
     expandGrid: '+Слоты',
     toBattle: 'В бой',
@@ -121,7 +127,7 @@ const STRINGS = {
     cd: 'КД',
     sec: 'с',
     crit: 'Крит',
-    dmgShort: 'урн',
+    dmgShort: 'урона',
     victoryTitle: 'Победа',
     loopClearedTitle: 'Круг пройден',
     defeatTitle: 'Поход окончен',
@@ -589,7 +595,7 @@ const ITEM_TEXT: Record<Lang, Record<ItemId, { name: string; syn: string }>> = {
 const HERO_TEXT: Record<Lang, Record<HeroClassId, { name: string; title: string; perk: string }>> = {
   ru: {
     knight: { name: 'Рыцарь', title: 'Стальной оплот', perk: '+20 ОЗ · +12 брони в начале боя · Меч + Щит' },
-    rogue: { name: 'Разбойник', title: 'Тень клинка', perk: '+12% крит · -10% КД оружия · +3g · 2× Кинжал' },
+    rogue: { name: 'Разбойник', title: 'Тень клинка', perk: '+12% крит · -10% КД оружия · +3 з. · 2× Кинжал' },
     alchemist: { name: 'Алхимик', title: 'Мастер склянок', perk: '+15 ОЗ · +3 яда врагу на старте · +20% яд/хил' },
   },
   en: {
@@ -655,11 +661,11 @@ export function tUpgradeDesc(id: UpgradeId, k: number): string {
   if (currentLang === 'ru') {
     switch (id) {
       case 'max_hp': return `${100 + 15 * k} ОЗ (+15 за ур.)`;
-      case 'start_gold': return `${10 + 3 * k} золота на старте (+3g)`;
+      case 'start_gold': return `${10 + 3 * k} золота на старте (+3 з.)`;
       case 'dmg_mult': return `+${k * 5}% к урону оружия`;
       case 'def_mult': return `+${k * 6}% к броне и зельям`;
       case 'lucky_shop':
-        return `${k * 4}% шанс Ур.2 в лавке${k >= 3 ? ' · 1-е обновление 0g' : ' (с Ур.3 — 1-е обновление 0g)'}`;
+        return `${k * 4}% шанс Ур.2 в лавке${k >= 3 ? ' · 1-е обновление 0 з.' : ' (с Ур.3 — 1-е обновление 0 з.)'}`;
     }
   }
   if (currentLang === 'tr') {
@@ -847,7 +853,7 @@ const MODIFIER_TEXT: Record<Lang, Record<ModifierId, { name: string; desc: strin
     },
     merchant_favor: {
       name: 'Грамота гильдии',
-      desc: '+4g за каждую победу и скидка 1g на обновление лавки',
+      desc: '+4 з. за каждую победу и скидка 1 з. на обновление лавки',
     },
   },
   en: {
@@ -951,7 +957,7 @@ export function tModifierTotalDesc(id: ModifierId, stacks: number): string {
       case 'blood_edge': return `+${n * 14}% к урону всего оружия`;
       case 'iron_bulwark': return `+${n * 16}% к броне и лечению`;
       case 'swift_hands': return `-${n * 7}% к перезарядке всех предметов`;
-      case 'keen_eye': return `+${n * 8}% крит. шанса и +${(n * 0.2).toFixed(1)}× крит. урона`;
+      case 'keen_eye': return `+${n * 8}% крит. шанса и +${formatStat(n * 0.2, 1)}× крит. урона`;
       case 'venom_vial': return `+${n * 2} яда с посоха и +${n * 4} яда врагу на старте`;
       case 'titan_heart': return `+${n * 35} к макс. ОЗ героя`;
       case 'bastion_start': return `+${n * 18}% макс. ОЗ в виде стартовой брони`;
@@ -965,7 +971,7 @@ export function tModifierTotalDesc(id: ModifierId, stacks: number): string {
       case 'blood_edge': return `Tüm silah hasarına +%${n * 14}`;
       case 'iron_bulwark': return `Zırh ve iyileşmeye +%${n * 16}`;
       case 'swift_hands': return `Tüm bekleme sürelerine -%${n * 7}`;
-      case 'keen_eye': return `+%${n * 8} kritik şansı ve +${(n * 0.2).toFixed(1)}× kritik hasar`;
+      case 'keen_eye': return `+%${n * 8} kritik şansı ve +${formatStat(n * 0.2, 1)}× kritik hasar`;
       case 'venom_vial': return `Asadan +${n * 2} zehir ve savaş başında düşmana +${n * 4} zehir`;
       case 'titan_heart': return `Kahraman Maks. Canına +${n * 35}`;
       case 'bastion_start': return `Savaş başında +%${n * 18} Maks. Can kadar Zırh`;
@@ -978,7 +984,7 @@ export function tModifierTotalDesc(id: ModifierId, stacks: number): string {
     case 'blood_edge': return `+${n * 14}% damage to all weapons`;
     case 'iron_bulwark': return `+${n * 16}% armor & healing`;
     case 'swift_hands': return `-${n * 7}% cooldown on all gear`;
-    case 'keen_eye': return `+${n * 8}% crit chance and +${(n * 0.2).toFixed(1)}× crit dmg`;
+    case 'keen_eye': return `+${n * 8}% crit chance and +${formatStat(n * 0.2, 1)}× crit dmg`;
     case 'venom_vial': return `+${n * 2} staff poison & +${n * 4} start poison`;
     case 'titan_heart': return `+${n * 35} Hero Max HP`;
     case 'bastion_start': return `Start combat with +${n * 18}% Max HP as Armor`;

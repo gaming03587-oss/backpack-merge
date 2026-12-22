@@ -1,3 +1,5 @@
+import { bakeStage, animateStage } from './arenaEnvironment';
+import { getBackdropImage } from './sprites';
 import type { BiomeId } from '../config/biomes';
 
 export function roundRectPath(
@@ -657,5 +659,179 @@ function drawCitadel(
       ? `rgba(242, 132, 68, ${alpha.toFixed(3)})`
       : `rgba(245, 200, 102, ${alpha.toFixed(3)})`;
     ctx.fillRect(ex, ey, 2.2, 2.2);
+  }
+}
+
+
+interface Lighting {
+  key: string;
+  rim: string;
+  bounce: string;
+  // Painted horizon and emissive points in normalized image coordinates.
+  horizon: number;
+  sources: [number, number][];
+}
+
+export const lights: Record<BiomeId, Lighting> = {
+  tavern: { key: '#ffac48', rim: '#fff1aa', bounce: '#f69042', horizon: 0.55, sources: [[0.713, 0.48]] },
+  crypt: {
+    key: '#60dfff',
+    rim: '#c4ffff',
+    bounce: '#56b6bd',
+    horizon: 0.68,
+    sources: [
+      [0.287, 0.41],
+      [0.713, 0.41],
+      [0.415, 0.466],
+      [0.585, 0.466],
+    ],
+  },
+  forest: { key: '#aadaff', rim: '#e1ffff', bounce: '#9aca68', horizon: 0.68, sources: [[0.397, 0.07]] },
+  citadel: { key: '#ff692a', rim: '#ffe589', bounce: '#ff5125', horizon: 0.72, sources: [[0.535, 0.59]] },
+};
+
+export interface ArenaLight {
+  key: string;
+  rim: string;
+  bounce: string;
+  dx: number;
+  dy: number;
+  intensity: number;
+}
+
+// One baked plate per active arena. Rebuild only on resize, biome change or image load.
+export class ArenaBackdrop {
+  private plate = document.createElement('canvas');
+  private soft = document.createElement('canvas');
+  private cacheKey = '';
+  private points: { x: number; y: number }[] = [];
+
+  private bake(id: BiomeId, img: HTMLImageElement | null, w: number, h: number, floor: number): void {
+    const l = lights[id];
+    const resolution = Math.min(1.5, window.devicePixelRatio || 1, 1600 / Math.max(w, h));
+    this.plate.width = Math.ceil(w * resolution);
+    this.plate.height = Math.ceil(h * resolution);
+    const c = this.plate.getContext('2d')!;
+    c.scale(this.plate.width / w, this.plate.height / h);
+    if (img) {
+      // Preserve architecture above the floor seam. Stretch only the receding floor
+      // so feet never land on a wall when the painted plate is cropped to portrait.
+      const seam = floor - h * 0.055;
+      const cut = Math.round(img.naturalHeight * l.horizon);
+      const scale = Math.max(w / img.naturalWidth, seam / cut, (h * 0.88) / img.naturalHeight);
+      const width = img.naturalWidth * scale;
+      // Use the spare crop in portrait to move the fire out from behind the enemy's head.
+      const left = id === 'tavern' ? Math.max(w - width, w * 0.53 - width * l.sources[0][0]) : (w - width) / 2;
+      const top = seam - cut * scale;
+      c.drawImage(img, 0, 0, img.naturalWidth, cut, left, top, width, seam - top + 1);
+      c.drawImage(img, 0, cut, img.naturalWidth, img.naturalHeight - cut, left, seam, width, h - seam);
+      this.points = l.sources.map(([u, v]) => ({ x: left + u * width, y: top + v * img.naturalHeight * scale }));
+    } else {
+      drawBiomeBackdrop(c, id, w, h, floor, 0);
+      this.points = (id === 'crypt' ? [0.35, 0.65] : [0.5]).map(u => ({
+        x: w * u,
+        y: id === 'forest' ? h * 0.14 : floor - 48,
+      }));
+    }
+    bakeStage(c, id, w, h, floor, this.points);
+    const shade = c.createRadialGradient(w / 2, floor, 0, w / 2, floor, Math.max(w, h) * 0.69);
+    shade.addColorStop(0, '#100d190a');
+    shade.addColorStop(0.64, '#100d195a');
+    shade.addColorStop(1, '#08050dd9');
+    c.fillStyle = shade;
+    c.fillRect(0, 0, w, h);
+    const veil = c.createLinearGradient(0, floor, 0, h);
+    veil.addColorStop(0, '#0c081200');
+    veil.addColorStop(0.5, '#0c081281');
+    veil.addColorStop(1, '#09060bef');
+    c.fillStyle = veil;
+    c.fillRect(0, floor, w, h - floor);
+
+    this.soft.width = this.soft.height = 128;
+    const s = this.soft.getContext('2d')!;
+    const falloff = s.createRadialGradient(64, 64, 0, 64, 64, 64);
+    falloff.addColorStop(0, l.key);
+    falloff.addColorStop(0.38, l.key + '75');
+    falloff.addColorStop(1, l.key + '00');
+    s.fillStyle = falloff;
+    s.fillRect(0, 0, 128, 128);
+  }
+
+  draw(ctx: CanvasRenderingContext2D, id: BiomeId, w: number, h: number, floor: number, time: number) {
+    const img = getBackdropImage(id);
+    const key = [id, w, h, !!img, window.devicePixelRatio].join('/');
+    if (key !== this.cacheKey) {
+      this.bake(id, img, w, h, floor);
+      this.cacheKey = key;
+    }
+    const l = lights[id];
+    const drift = Math.sin(time * 0.39);
+    const zoom = 1.018 + 0.003 * Math.sin(time * 0.58);
+    const x = w * ((1 - zoom) / 2 + drift * 0.002);
+    const y = floor * (1 - zoom);
+    ctx.drawImage(this.plate, x, y, w * zoom, h * zoom);
+    const pulse =
+      id === 'forest' ? 0.92 + 0.06 * drift : 0.91 + 0.09 * Math.sin(time * 4.3) + 0.045 * Math.sin(time * 9.1);
+    const points = this.points.map(p => ({ x: x + p.x * zoom, y: y + p.y * zoom }));
+    ctx.save();
+    const radius = Math.min(h * 0.29, w * 0.38);
+    for (const p of points) {
+      ctx.globalAlpha = 0.26 * pulse;
+      ctx.drawImage(this.soft, p.x - radius, p.y - radius, 2 * radius, 2 * radius);
+      // Slanted shafts follow the mist at a different speed. Keep the brightest area at the source.
+      if (id === 'forest' || id === 'crypt') {
+        const length = floor - p.y;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.transform(1, 0, (id === 'forest' ? 0.58 : 0.08) + drift * 0.035, 1, 0, 0);
+        ctx.globalAlpha = id === 'forest' ? 0.22 : 0.1;
+        ctx.drawImage(this.soft, -radius * 0.56, -length * 0.6, radius * 0.92, length * 1.72);
+        ctx.drawImage(this.soft, radius * 0.19, -length * 0.41, radius * 0.28, length * 1.48);
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1;
+    animateStage(ctx, id, w, h, time, points, this.soft);
+    for (let i = 0; i < 5; i++) {
+      const fx = w * (0.22 * i + 0.06 + 0.065 * Math.sin(time * 0.32 + i * 4));
+      const fy = floor - h * (0.055 + 0.018 * Math.sin(time * 0.51 + i));
+      ctx.globalAlpha = id === 'crypt' ? 0.21 : 0.12;
+      ctx.drawImage(this.soft, fx - w * 0.38, fy - h * 0.077, w * 0.76, h * 0.154);
+    }
+    ctx.restore();
+
+    return (at: number): ArenaLight => {
+      const p = points.reduce((a, b) => (Math.abs(a.x - at) < Math.abs(b.x - at) ? a : b));
+      const dx = p.x - at;
+      const dy = Math.min(-32, p.y - floor + 55);
+      const distance = Math.hypot(dx, dy);
+      return {
+        key: l.key,
+        rim: l.rim,
+        bounce: l.bounce,
+        dx: dx / distance,
+        dy: dy / distance,
+        intensity: pulse * (1 - 0.38 * Math.min(1, distance / Math.max(w, h))),
+      };
+    };
+  }
+
+  foreground(ctx: CanvasRenderingContext2D, id: BiomeId, w: number, h: number, t: number): void {
+    ctx.save();
+    // A soft wisp crosses the boots, below the weapon and above the contact plane.
+    ctx.globalAlpha = id === 'crypt' ? 0.14 : 0.065;
+    ctx.drawImage(this.soft, w * (0.1 + 0.36 * Math.sin(t * 0.26)), h * 0.504, w * 0.86, h * 0.09);
+    ctx.fillStyle = id === 'forest' ? '#dcffa3' : lights[id].rim;
+    for (let i = 0; i < 18; i++) {
+      const depth = 1 + (i % 3);
+      const x = ((i * 157.3 + t * depth * 6) % (w + 32)) - 16;
+      const y = h * 0.63 - ((i * 73.9 + t * depth * (id === 'citadel' ? 15 : 6)) % (h * 0.68));
+      ctx.globalAlpha = 0.33 + 0.26 * Math.sin(i * 19 + t * 1.8);
+      if (depth === 3) ctx.drawImage(this.soft, x - 9, y - 9, 18, 18);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 0.5 * depth, (id === 'citadel' ? 1.1 : 0.6) * depth, 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }

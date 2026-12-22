@@ -17,6 +17,8 @@ function loadImage(key: string, src: string): void {
 }
 
 export function preloadBattleAssets(): void {
+  loadImage('kit', './assets/kit.webp');
+  loadImage('rig', './assets/rig.webp');
   loadImage('tavern', './assets/bg/tavern.jpg');
   loadImage('crypt', './assets/bg/crypt.jpg');
   loadImage('forest', './assets/bg/forest.jpg');
@@ -28,4 +30,12 @@ export function getBackdropImage(biome: BiomeId): HTMLImageElement | null {
   const img = backdropCache.get(biome) ?? null;
   if (img && img.complete && img.naturalWidth > 0) return img;
   return null;
+}
+
+export function getRigAtlas(): HTMLImageElement | null {
+  return backdropCache.get('rig') ?? null;
+}
+
+export function getGearAtlas(): HTMLImageElement | null {
+  return backdropCache.get('kit') ?? null;
 }
