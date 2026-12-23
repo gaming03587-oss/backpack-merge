@@ -569,6 +569,9 @@ function drawBone(
   ctx.stroke();
 }
 
+const HIP_SPREAD = 0.24;
+const BOOT_BRACE = 0.38;
+
 function drawLeg(
   ctx: CanvasRenderingContext2D,
   ox: number,
@@ -590,7 +593,7 @@ function drawLeg(
   const kit = getGearAtlas();
   if (kit) {
     // Brace the sole against the floor instead of rotating the toes through it.
-    ctx.rotate(-(hipRot + kneeRot) * 0.38);
+    ctx.rotate(-(hipRot + kneeRot) * BOOT_BRACE);
     paintPart(ctx, kit, armored ? 1 : 0, -thick * 0.62, -4, thick * 1.65, len + 9);
     ctx.restore();
     return;
@@ -1204,7 +1207,7 @@ function drawRig(ctx: CanvasRenderingContext2D, spec: FighterSpec, pose: RigPose
   const adept = firstFoe && p.biome === 'citadel' && relics;
   const legThick = Math.max(10, spec.torsoW * 0.34);
   const armThick = Math.max(8, spec.torsoW * 0.28);
-  const hipSpread = spec.torsoW * 0.24;
+  const hipSpread = spec.torsoW * HIP_SPREAD;
   const kit = getGearAtlas();
   const plated = spec.id === 'crypt_boss' || (spec.id === 'hero' && !spec.heroClass);
 
@@ -1687,40 +1690,45 @@ export function drawFighterSprite(ctx: CanvasRenderingContext2D, p: FighterDrawP
   ctx.save();
   ctx.translate(p.x, p.y);
 
-  // Light pool, cast shadow beneath the boots.
+  // The world-space stride is already in p.x. Project the articulated legs
+  // onto the floor using the same hip spread and boot rotation as drawLeg.
+  const soleX = (side: number, hip: number, knee: number) => {
+    const angle = pose.pelvisRot;
+    const shin = angle + (hip + knee) * (getGearAtlas() ? 1 - BOOT_BRACE : 1);
+    return pose.pelvisX + side * spec.torsoW * HIP_SPREAD * Math.cos(angle) - 2 * Math.sin(angle)
+      - spec.legLen * (Math.sin(angle + hip) + Math.sin(shin));
+  };
+  const front = soleX(-1, pose.fHip, pose.fKnee);
+  const back = soleX(1, pose.bHip, pose.bKnee);
+  const center = spec.hovers ? pose.pelvisX : (front + back) / 2;
+  const shadowScale = Math.max(0.55, 1 - pose.airLift * 0.45);
   ctx.save();
-  ctx.scale(baseScale, baseScale);
-  ctx.translate(pose.pelvisX * facing, 3);
+  ctx.scale(baseScale * facing, baseScale);
+  ctx.save();
+  ctx.translate(center, 3);
   ctx.scale(1, 0.22);
   ctx.globalAlpha = p.light.intensity * 0.55;
   glow(ctx, 0, 0, 76, p.light.bounce);
-  ctx.translate(-p.light.dx * 27, 6);
+  ctx.translate(-p.light.dx * facing * 12, 6);
   drawGroundShadow(ctx, 54, 30);
   ctx.restore();
-  // Dynamic ground shadow shrinks and softens when airborne/lunging
-  const shadowScale = Math.max(0.55, 1 - pose.airLift * 0.45);
+
   ctx.save();
-  ctx.translate(pose.pelvisX * facing * baseScale, spec.hovers ? 0 : 6 * baseScale);
+  ctx.translate(center, spec.hovers ? 0 : 6);
   ctx.globalAlpha = Math.max(0.35, (1 - pose.airLift * 0.5) * (1 - p.death * 0.35));
-  drawGroundShadow(
-    ctx,
-    (p.isBoss ? 46 : 36) * shadowScale * baseScale,
-    (p.isBoss ? 12 : 9) * shadowScale * baseScale,
-  );
+  drawGroundShadow(ctx, (p.isBoss ? 46 : 36) * shadowScale, (p.isBoss ? 12 : 9) * shadowScale);
   ctx.restore();
 
   if (!spec.hovers && p.death < 0.1) {
-    ctx.save();
-    ctx.scale(baseScale * facing, baseScale);
     ctx.globalAlpha = 0.86 * (1 - pose.airLift);
-    for (const side of [-1, 1]) {
+    for (const x of [front, back]) {
       ctx.save();
-      ctx.translate(pose.pelvisX + side * spec.torsoW * 0.43, 5);
+      ctx.translate(x, 5);
       drawGroundShadow(ctx, 13, 3.6);
       ctx.restore();
     }
-    ctx.restore();
   }
+  ctx.restore();
 
   // Armor shimmer aura
   if (p.hasArmor && p.death < 0.2) {

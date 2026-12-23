@@ -1978,7 +1978,7 @@ body.biome-citadel {
 }
 
 .dock-item.is-firing {
-  animation: dockFire 360ms ease-out;
+  animation: dockFire var(--pulse-time, 360ms) ease-out;
 }
 
 @keyframes dockFire {

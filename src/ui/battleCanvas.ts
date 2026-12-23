@@ -192,7 +192,6 @@ export class BattleCanvasRenderer {
     const ex = this.width * (1 - this.heroAnchor);
     const floorY = this.height * 0.56;
     const cy = floorY - 46 * this.fighterScale;
-    const reduced = this.prefersReducedMotion();
 
     for (const ev of events) {
       const targetX = ev.target === 'player' ? px : ex;
@@ -209,7 +208,7 @@ export class BattleCanvasRenderer {
           this.ground.add('crack', at);
         }
         if (ev.target === 'enemy') {
-          if (reduced || !ev.sourceDefId) this.enemyHitFlash = 0.32;
+          if (!ev.sourceDefId) this.enemyHitFlash = 0.32;
           if (ev.sourceDefId !== undefined) {
             sound.playWeaponHit(ev.sourceDefId, isCrit);
             this.playerAttack = 0.001;
@@ -225,7 +224,6 @@ export class BattleCanvasRenderer {
           this.enemyAttack = 0.001;
           this.bossTelegraphPlayed = false;
           if (fullyBlocked) this.playerBlock = 1;
-          if (reduced) this.playerHitFlash = 0.25;
           this.spawnDust(ex + 8, floorY + 2, 1);
           const contact = px + (fullyBlocked ? 31 : 9) * this.fighterScale;
           this.effects.push({
@@ -404,19 +402,19 @@ export class BattleCanvasRenderer {
       fx.life -= dt;
       if (fx.life <= 0) this.effects.splice(i, 1);
       const contact = fx.maxLife * 0.5;
-      if (reduced || before <= contact || fx.life > contact ||
+      if (before <= contact || fx.life > contact ||
           fx.kind === 'heal_motes' || fx.kind === 'shield_arc') continue;
       const block = fx.kind === 'block';
-      const power = fx.heavy ? 1 : 0.76;
+      const power = reduced ? 0.45 : fx.heavy ? 1 : 0.76;
       if (hitsHero) {
         this.playerRecoil = block ? 0.32 : power;
-        this.playerHitFlash = block ? 0.24 : 0.58;
+        this.playerHitFlash = block ? 0.24 : reduced ? 0.3 : 0.52;
       } else {
         this.enemyRecoil = Math.max(this.enemyRecoil, power);
-        this.enemyHitFlash = fx.kind === 'poison_orb' ? 0.32 : fx.heavy ? 0.65 : 0.52;
+        this.enemyHitFlash = reduced || fx.kind === 'poison_orb' ? 0.32 : fx.heavy ? 0.56 : 0.46;
       }
       this.spawnParticles(fx.x2 + fx.offset, fx.y2, impactTint(fx.kind), fx.heavy ? 11 : 6);
-      if (fx.heavy && !block) {
+      if (!reduced && fx.heavy && !block) {
         this.shakeTime = 0.14;
         this.shakeMag = 4;
         this.hitStop = 0.032;
@@ -666,7 +664,7 @@ export class BattleCanvasRenderer {
     if (this.effects.length > 32) this.effects.splice(0, this.effects.length - 32);
 
     // Weapon & skill VFX
-    this.renderVisualEffects(ctx, reduced);
+    this.renderVisualEffects(ctx);
 
     // Status bars with trailing ghost damage & smoothly interpolated enemy attack wind-up
     const barW = Math.min(196, w * 0.39);
@@ -815,7 +813,7 @@ export class BattleCanvasRenderer {
     ctx.restore();
   }
 
-  private renderVisualEffects(ctx: CanvasRenderingContext2D, reduced: boolean): void {
+  private renderVisualEffects(ctx: CanvasRenderingContext2D): void {
     for (const fx of this.effects) {
       const t = 1 - fx.life / fx.maxLife;
       const fade = 1 - t;
@@ -843,7 +841,7 @@ export class BattleCanvasRenderer {
           ctx.lineTo(mx, my + 3);
           ctx.stroke();
         }
-      } else if (!reduced) {
+      } else {
         drawStrike(ctx, fx, t, this.fighterScale);
       }
       ctx.restore();
@@ -1072,7 +1070,7 @@ function drawStrike(c: CanvasRenderingContext2D, fx: VisualEffect, t: number, sc
   c.translate(x, y);
   const size = scale * (fx.heavy ? 1.16 : 1);
   c.scale(size, size);
-  c.globalCompositeOperation = 'lighter';
+  c.globalCompositeOperation = t < 0.5 ? 'lighter' : 'screen';
   const fade = Math.min(1, (1 - t) * 2);
   if (missile && t < 0.5) {
     c.rotate(Math.atan2(fx.y2 - fx.y1 - Math.PI * lift * Math.cos(Math.PI * swing), fx.x2 - fx.x1));
@@ -1132,7 +1130,8 @@ function drawStrike(c: CanvasRenderingContext2D, fx: VisualEffect, t: number, sc
   if (t < 0.5 && !missile) return;
   const radius = t < 0.5 ? 15 : 36;
   const glow = c.createRadialGradient(0, 0, 0, 0, 0, radius);
-  glow.addColorStop(0, '#fff6cf');
+  const core = block || fx.kind === 'dagger_slash' ? '#bde6ff' : '#ffcc78';
+  glow.addColorStop(0, core);
   glow.addColorStop(0.23, tint + '98');
   glow.addColorStop(1, tint + '00');
   c.globalAlpha = fade * fade * 0.8;
@@ -1140,7 +1139,8 @@ function drawStrike(c: CanvasRenderingContext2D, fx: VisualEffect, t: number, sc
   c.fillRect(-radius, -radius, radius * 2, radius * 2);
   if (t < 0.5) return;
   c.rotate(fx.seed * Math.PI);
-  c.fillStyle = '#fffad6';
+  c.globalCompositeOperation = 'source-over';
+  c.fillStyle = core;
   for (let i = 0; i < 8; i++) {
     c.rotate(Math.PI / 4);
     c.beginPath();

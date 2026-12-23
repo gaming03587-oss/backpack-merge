@@ -49,6 +49,23 @@
   letter-spacing: .095em;
   filter: drop-shadow(0 2px #43210e) drop-shadow(0 3px 3px #080301);
 }
+/* Keep the bowl clear of the following A even when Georgia falls back. */
+.wordmark-p {
+  display: inline-block;
+  position: relative;
+  width: .71em;
+  height: .67em;
+  vertical-align: baseline;
+  text-indent: -999em;
+  overflow: hidden;
+}
+.wordmark-p svg {
+  position: absolute;
+  inset: 0;
+  width: .59em;
+  height: 100%;
+  fill: #f2e4c9;
+}
 .menu-title .wordmark-bot {
   background-image: linear-gradient(#fffad0 7%, #ffd96d 46%, #ef9b27 49%, #ffcc59 79%, #c77723);
   filter: drop-shadow(0 3px #733610) drop-shadow(0 5px 5px #080301);
@@ -769,17 +786,29 @@ button.bs-psn { font: inherit; cursor: help; order: -1; }
 }
 
 
-/* Preserve the inspector's footprint while showing short feedback. */
-.inspector-bar { position: relative; }
-.inspector-bar:has(.toast) > :not(.toast) { visibility: hidden; }
-.inspector-bar .toast {
-  position: absolute;
-  inset: 0;
+/* Both layers size the same row, including wrapped translations. */
+.inspector-bar {
   display: grid;
-  place-items: center;
-  background: linear-gradient(#492a15, #21120c);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.inspector-content, .inspector-bar .toast { grid-area: 1 / 1; }
+.inspector-content { display: flex; flex-direction: column; gap: 2px; }
+.inspector-bar:has(.toast) .inspector-content { visibility: hidden; }
+.inspector-bar .toast {
+  position: static;
+  z-index: auto;
+  max-width: none;
+  background: none;
+  box-shadow: none;
+  border: none;
   color: #ffdf97;
-  padding: 2px 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   animation: none;
   transform: none;
 }

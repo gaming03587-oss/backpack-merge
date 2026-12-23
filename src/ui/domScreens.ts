@@ -520,7 +520,8 @@ export class DomScreens {
         <div class="menu-stage"${menuInertAttr}>
           <div class="menu-hero-col">
             <h1 class="menu-title" aria-label="Backpack Merge">
-              <span class="wordmark-top">BACKPACK</span>
+              <span class="wordmark-top">BACK<span class="wordmark-p">P<svg aria-hidden="true" viewBox="0 0 64 72"><path
+                fill-rule="evenodd" d="M1 0H35C53 0 62 7 62 20S51 41 34 41H24V61Q24 68 35 68V72H1V68Q9 68 9 61V11Q9 4 1 4ZM24 5V36H31C41 36 46 31 46 20S41 5 31 5Z"/></svg></span>ACK</span>
               <span class="wordmark-bot">MERGE</span>
             </h1>
             <p class="menu-subtitle">${t('subtitle')}</p>
@@ -1234,7 +1235,7 @@ export class DomScreens {
               </div>
             </div>
 
-            <div class="inspector-bar">${this.renderInspectorHtml()}</div>
+            <div class="inspector-bar"><div class="inspector-content">${this.renderInspectorHtml()}</div></div>
             ${activeModsHtml}
           </div>
 
@@ -2378,7 +2379,9 @@ export class DomScreens {
     this.root.querySelectorAll<HTMLElement>('.dock-item[data-dock-uid]').forEach((tile) => {
       const uid = tile.dataset.dockUid;
       if (uid) {
-        tile.addEventListener('animationend', () => tile.classList.remove('is-firing'));
+        tile.addEventListener('animationend', (event) => {
+          if (event.animationName === 'dockFire') tile.classList.remove('is-firing');
+        });
         this.dockEls.set(uid, { tile, mask: tile.querySelector('.dock-cd-mask'), charge: tile.querySelector('.dock-charge') });
       }
     });
@@ -2422,8 +2425,18 @@ export class DomScreens {
         ref.mask.style.transform = `scaleY(${remaining.toFixed(3)})`;
       }
       const prev = this.lastTriggerTimers.get(tr.sourceUid);
-      if (prev !== undefined && tr.timer < prev - 0.01) {
-        ref.tile.classList.add('is-firing');
+      if (prev === undefined) {
+        // Leave a gap between pulses even at double speed. Speed changes rebuild the dock.
+        const speed = this.store.save.activeRun?.speedMult ?? 1;
+        ref.tile.style.setProperty('--pulse-time', Math.min(360, 750 * tr.cooldown / speed) + 'ms');
+      } else if (tr.timer < prev - 0.01) {
+        // A slow frame can still deliver two triggers closer together.
+        if (ref.tile.classList.contains('is-firing')) {
+          const pulse = ref.tile.getAnimations().find(a => 'animationName' in a && a.animationName === 'dockFire');
+          if (pulse) pulse.currentTime = 0;
+        } else {
+          ref.tile.classList.add('is-firing');
+        }
       }
       this.lastTriggerTimers.set(tr.sourceUid, tr.timer);
     }
