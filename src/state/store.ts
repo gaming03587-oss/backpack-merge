@@ -289,6 +289,8 @@ export class GameStore {
         bestWave: Number.isFinite(rawBest) ? Math.max(0, Math.floor(rawBest)) : 0,
         upgrades,
         selectedHero,
+        preferredSpeed: loaded.meta.preferredSpeed === 2 ||
+          (loaded.meta.preferredSpeed == null && loaded.activeRun?.speedMult === 2) ? 2 : 1,
         tutorialDone: Boolean(loaded.meta.tutorialDone),
         noAds: Boolean(loaded.meta.noAds),
         starterPackBought: Boolean(loaded.meta.starterPackBought),
@@ -394,11 +396,16 @@ export class GameStore {
     const grantedPurchaseIds = this.sanitizeGrantedPurchaseIds([...localIds, ...cloudIds]);
     if (grantedPurchaseIds.length !== localIds.length) changed = true;
 
+    const preferredSpeed = preferCloudSnapshot && (cloud.meta.preferredSpeed === 1 || cloud.meta.preferredSpeed === 2)
+      ? cloud.meta.preferredSpeed : local.meta.preferredSpeed;
+    if (preferredSpeed !== local.meta.preferredSpeed) changed = true;
+
     const mergedMeta: MetaState = {
       crystals,
       bestWave,
       upgrades,
       selectedHero,
+      preferredSpeed,
       tutorialDone,
       noAds,
       starterPackBought,
@@ -442,7 +449,36 @@ export class GameStore {
     for (const fn of this.listeners) fn();
   }
 
+  // A sale can only be reversed before the next saved mutation.
+  private sale: {
+    run: RunState;
+    source: 'grid' | 'bench';
+    index: number;
+    item: PlacedItem;
+    refund: number;
+    expires: number;
+  } | null = null;
+
+  public get recentSale() {
+    const sale = this.sale;
+    if (!sale || this.screen !== 'PREP' || this.save.activeRun !== sale.run || Date.now() >= sale.expires) return null;
+    return { expires: sale.expires, refund: sale.refund, defId: sale.item.defId };
+  }
+
+  public undoSale(): boolean {
+    const sale = this.sale;
+    if (!sale || !this.recentSale || sale.run.gold < sale.refund) return false;
+    const items = sale.source === 'grid' ? sale.run.items : sale.run.bench;
+    items.splice(sale.index, 0, sale.item);
+    sale.run.gold -= sale.refund;
+    this.selectedItemUid = sale.item.uid;
+    this.persist();
+    this.notify();
+    return true;
+  }
+
   public persist(): void {
+    this.sale = null;
     this.save.updatedAt = Date.now();
     if (this.pendingRevive && this.save.activeRun) {
       this.save.pendingRevive = true;
@@ -504,7 +540,7 @@ export class GameStore {
       items: startItems,
       bench: [],
       shopSlots: initialShopSlots,
-      speedMult: 1,
+      speedMult: this.save.meta.preferredSpeed ?? 1,
       modifiers: {},
       pendingModifiers: null,
     };
@@ -549,16 +585,19 @@ export class GameStore {
   }
 
   public goToMenu(): void {
+    this.sale = null;
     this.screen = 'MENU';
     this.selectedItemUid = null;
     this.notify();
   }
 
   public startBattle(): boolean {
+    if (this.tutorialStep !== null) return false;
     const run = this.save.activeRun;
     if (!run) return false;
     if (run.items.length === 0) return false;
     if (run.pendingModifiers && run.pendingModifiers.length > 0) return false;
+    this.sale = null;
     this.selectedItemUid = null;
     this.screen = 'BATTLE';
     this.notify();
@@ -569,6 +608,8 @@ export class GameStore {
     const run = this.save.activeRun;
     if (!run) return;
     run.speedMult = run.speedMult === 1 ? 2 : 1;
+    this.save.meta.preferredSpeed = run.speedMult;
+    this.persist();
     this.notify();
   }
 
@@ -813,10 +854,14 @@ export class GameStore {
       this.save.meta.upgrades.lucky_shop ?? 0,
       run.modifiers,
     );
+    const src = this.detachItem(uid);
+    if (!src) return { ok: false };
+    const gold = run.gold;
     const res = sellPlacedItem(run, uid, rerollCost);
     if (res.ok) {
       if (this.selectedItemUid === uid) this.selectedItemUid = null;
       this.persist();
+      this.sale = { run, source: src.from, index: src.index, item: src.item, refund: run.gold - gold, expires: Date.now() + 5000 };
       this.notify();
     }
     return res;
@@ -846,6 +891,23 @@ export class GameStore {
       return { item: run.bench[bIdx], from: 'bench', index: bIdx };
     }
     return null;
+  }
+
+  // Reuse the actual swap, merge and craft rules with detached inventory and no subscribers.
+  public previewMove(uid: string, target: { col: number; row: number } | { bench: number }): PlacedItem[] | null {
+    const run = this.save.activeRun;
+    if (!run) return null;
+    const trial = new GameStore();
+    const copy = {
+      ...run,
+      items: run.items.map(item => ({ ...item })),
+      bench: run.bench.map(item => ({ ...item })),
+    };
+    trial.save.activeRun = copy;
+    const result = 'bench' in target
+      ? trial.dropOnBenchSlot(uid, target.bench)
+      : trial.dropOnGridCell(uid, target.col, target.row);
+    return result.changed ? copy.items : null;
   }
 
   public dropOnGridCell(
@@ -945,58 +1007,62 @@ export class GameStore {
       return { changed: true };
     }
 
-    // 3) Если перекрыт ровно 1 предмет — пробуем мердж/крафт/своп
-    if (overlaps.length === 1) {
-      const target = overlaps[0];
-      if (canMerge(src.item, target)) {
+    // 3) Если среди перекрытых есть цель для мерджа/крафта — выполняем даже при перекрытии >1 предмета
+    const mergeTarget = overlaps.find((t) => canMerge(src.item, t));
+    if (mergeTarget) {
+      if (src.from === 'grid') run.items.splice(src.index, 1);
+      else run.bench.splice(src.index, 1);
+      const tIdx = run.items.findIndex((i) => i.uid === mergeTarget.uid);
+      const merged = mergeItems(src.item, mergeTarget);
+      run.items[tIdx] = merged;
+      this.selectedItemUid = merged.uid;
+      this.persist();
+      this.notify();
+      return { merged: true, changed: true };
+    }
+
+    const craftTarget = overlaps.find((t) => canCraft(src.item, t) !== null);
+    if (craftTarget) {
+      const craftResult = canCraft(src.item, craftTarget)!;
+      const resSize = getItemSize(craftResult);
+      const ignore = new Set([src.item.uid, craftTarget.uid]);
+      const spot = findBestPlacementNear(
+        run.items,
+        craftTarget.col,
+        craftTarget.row,
+        resSize.width,
+        resSize.height,
+        run.gridTier,
+        ignore,
+      );
+      if (spot) {
         if (src.from === 'grid') run.items.splice(src.index, 1);
         else run.bench.splice(src.index, 1);
-        const tIdx = run.items.findIndex((i) => i.uid === target.uid);
-        const merged = mergeItems(src.item, target);
-        run.items[tIdx] = merged;
-        this.selectedItemUid = merged.uid;
+        const tIdx = run.items.findIndex((i) => i.uid === craftTarget.uid);
+        const crafted = craftItems(src.item, craftTarget, craftResult, spot.col, spot.row);
+        run.items[tIdx] = crafted;
+        this.selectedItemUid = crafted.uid;
         this.persist();
         this.notify();
-        return { merged: true, changed: true };
+        return { crafted: craftResult, changed: true };
       }
+      if (run.bench.length < BENCH_MAX_SLOTS || src.from === 'bench') {
+        if (src.from === 'grid') run.items.splice(src.index, 1);
+        else run.bench.splice(src.index, 1);
+        const tIdx = run.items.findIndex((i) => i.uid === craftTarget.uid);
+        run.items.splice(tIdx, 1);
+        const crafted = craftItems(src.item, craftTarget, craftResult, -1, -1);
+        run.bench.push(crafted);
+        this.selectedItemUid = crafted.uid;
+        this.persist();
+        this.notify();
+        return { crafted: craftResult, changed: true };
+      }
+    }
 
-      const craftResult = canCraft(src.item, target);
-      if (craftResult) {
-        const resSize = getItemSize(craftResult);
-        const ignore = new Set([src.item.uid, target.uid]);
-        const spot = findBestPlacementNear(
-          run.items,
-          target.col,
-          target.row,
-          resSize.width,
-          resSize.height,
-          run.gridTier,
-          ignore,
-        );
-        if (spot) {
-          if (src.from === 'grid') run.items.splice(src.index, 1);
-          else run.bench.splice(src.index, 1);
-          const tIdx = run.items.findIndex((i) => i.uid === target.uid);
-          const crafted = craftItems(src.item, target, craftResult, spot.col, spot.row);
-          run.items[tIdx] = crafted;
-          this.selectedItemUid = crafted.uid;
-          this.persist();
-          this.notify();
-          return { crafted: craftResult, changed: true };
-        }
-        if (run.bench.length < BENCH_MAX_SLOTS || src.from === 'bench') {
-          if (src.from === 'grid') run.items.splice(src.index, 1);
-          else run.bench.splice(src.index, 1);
-          const tIdx = run.items.findIndex((i) => i.uid === target.uid);
-          run.items.splice(tIdx, 1);
-          const crafted = craftItems(src.item, target, craftResult, -1, -1);
-          run.bench.push(crafted);
-          this.selectedItemUid = crafted.uid;
-          this.persist();
-          this.notify();
-          return { crafted: craftResult, changed: true };
-        }
-      }
+    // 4) Если перекрыт ровно 1 предмет — пробуем своп
+    if (overlaps.length === 1) {
+      const target = overlaps[0];
 
       // Своп: проверяем, влезают ли оба
       const targetSize = getItemSize(target.defId);

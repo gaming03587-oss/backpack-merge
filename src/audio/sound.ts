@@ -2,17 +2,51 @@ import type { ItemId } from '../types';
 
 const MUTE_KEY = 'backpack_merge_muted';
 
+export type AudioChannel = 'music' | 'effects';
+export type AudioBiome = 'tavern' | 'crypt' | 'forest' | 'citadel';
+
 class SoundEngine {
+  private levels = { music: 100, effects: 100 };
+  private buses: Partial<Record<AudioChannel, GainNode>> = {};
+
+  public volume(channel: AudioChannel): number {
+    return this.levels[channel];
+  }
+
+  public setVolume(channel: AudioChannel, value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.levels[channel] = Math.max(0, Math.min(100, Math.round(value)));
+    try {
+      localStorage.setItem('backpack_merge_' + channel, String(this.levels[channel]));
+    } catch { /* Session-only settings if storage is unavailable. */ }
+    this.updateVolume();
+    if (this.levels.music === 0) this.stopAmbienceTimer();
+    else this.scheduleAmbience();
+  }
+
+  private updateVolume(): void {
+    if (!this.ctx) return;
+    for (const channel of ['music', 'effects'] as const) {
+      const level = this.userMuted ? 0 : this.levels[channel] / 100;
+      this.buses[channel]?.gain.setTargetAtTime(level, this.ctx.currentTime, 0.015);
+    }
+  }
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private userMuted = false;
   private systemMuted = false;
   private ambienceMode: 'none' | 'prep' | 'battle' = 'none';
   private ambienceTimer: number | null = null;
+  private biome: AudioBiome = 'tavern';
+  private battleSpeed = 1;
 
   constructor() {
     try {
       this.userMuted = localStorage.getItem(MUTE_KEY) === '1';
+      for (const key of ['music', 'effects'] as const) {
+        const value = Number(localStorage.getItem('backpack_merge_' + key) ?? 100);
+        if (value >= 0 && value <= 100) this.levels[key] = value;
+      }
     } catch {
       this.userMuted = false;
     }
@@ -24,6 +58,7 @@ class SoundEngine {
 
   public toggleMute(): boolean {
     this.userMuted = !this.userMuted;
+    this.updateVolume();
     try {
       localStorage.setItem(MUTE_KEY, this.userMuted ? '1' : '0');
     } catch {
@@ -78,6 +113,27 @@ class SoundEngine {
     }
   }
 
+  public setBiome(biome: 'tavern' | 'crypt' | 'forest' | 'citadel'): void {
+    if (this.biome === biome) return;
+    this.biome = biome;
+    this.ambienceStep = 0;
+    if (this.ambienceMode !== 'none' && !this.userMuted && !this.systemMuted) {
+      this.stopAmbienceTimer();
+      this.scheduleAmbience();
+    }
+  }
+
+  public setBattleSpeed(speedMult: number): void {
+    if (!Number.isFinite(speedMult)) return;
+    this.battleSpeed = Math.max(0.5, Math.min(4, speedMult));
+  }
+
+  private getBattleTempoMult(): number {
+    // Smoothly scale battle tempo in [1.0, 1.45] so 2x/3x feels tighter without turning to mud
+    const excess = Math.max(0, this.battleSpeed - 1);
+    return Math.min(1.45, 1 + excess * 0.225);
+  }
+
   private stopAmbienceTimer(): void {
     if (this.ambienceTimer !== null) {
       window.clearTimeout(this.ambienceTimer);
@@ -87,8 +143,134 @@ class SoundEngine {
 
   private ambienceStep = 0;
 
+  private playBiomePrepStep(step: number): void {
+    switch (this.biome) {
+      case 'crypt': {
+        // Ghostly cold D harmonic/phrygian minor with rare bell-like overtone
+        const motif = [293.66, 311.13, 261.63, 293.66, 220.0, 233.08, 261.63, 220.0];
+        const note = motif[step % motif.length];
+        this.tone(note, 0.95, 'sine', 0.017, 0, note * 0.992, 'music');
+        if (step % 2 === 0) {
+          const drone = step % 8 < 4 ? 110.0 : 103.83;
+          this.tone(drone, 1.35, 'triangle', 0.013, 0.03, drone * 0.995, 'music');
+        }
+        if (step % 4 === 3) {
+          // Sparse cold bell harmonic
+          this.tone(note * 2, 0.85, 'sine', 0.01, 0.06, note * 1.995, 'music');
+          this.tone(note * 3.01, 0.55, 'sine', 0.006, 0.065, note * 3.0, 'music');
+        }
+        break;
+      }
+      case 'forest': {
+        // Airy soft G major / E minor pentatonic
+        const motif = [392.0, 440.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0];
+        const note = motif[step % motif.length];
+        this.tone(note, 0.72, 'sine', 0.019, 0, note * 1.002, 'music');
+        if (step % 2 === 0) {
+          const pad = step % 8 < 4 ? 196.0 : 164.81;
+          this.tone(pad, 1.05, 'triangle', 0.013, 0.02, pad * 0.998, 'music');
+        }
+        if (step % 3 === 1) {
+          this.tone(note * 2, 0.45, 'sine', 0.007, 0.08, note * 2.005, 'music');
+        }
+        break;
+      }
+      case 'citadel': {
+        // Deep tense pulse / low bass ostinato in A Phrygian
+        const bass = [110.0, 110.0, 116.54, 110.0, 98.0, 98.0, 116.54, 103.83];
+        const root = bass[step % bass.length];
+        this.tone(root, 0.85, 'triangle', 0.024, 0, root * 0.994, 'music');
+        this.tone(root * 0.5, 1.0, 'sine', 0.022, 0, root * 0.498, 'music');
+        if (step % 4 === 0) {
+          this.tone(root * 3, 0.55, 'sine', 0.011, 0.05, root * 2.98, 'music');
+          this.noise(0.09, 'lowpass', 260, 0.012, 0, 1.0, 'music');
+        }
+        break;
+      }
+      case 'tavern':
+      default: {
+        // Warm folk plucked lute / harp arpeggio in D Dorian
+        const motif = [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66];
+        const root = step % 8 < 4 ? 146.83 : 130.81;
+        const note = motif[step % motif.length];
+        this.tone(note, 0.65, 'triangle', 0.022, 0, note * 0.996, 'music');
+        if (step % 2 === 0) {
+          this.tone(root, 0.9, 'sine', 0.018, 0.02, root * 0.998, 'music');
+        }
+        break;
+      }
+    }
+  }
+
+  private playBiomeBattleStep(step: number, tempo: number): void {
+    const accent = step % 4 === 0;
+    const durScale = 1 / Math.sqrt(tempo);
+    const dense = tempo >= 1.18;
+
+    switch (this.biome) {
+      case 'crypt': {
+        // Cold hollow war-pulse with eerie metallic chime on downbeats
+        this.tone(accent ? 68 : 55, (accent ? 0.22 : 0.13) * durScale, 'sine', accent ? 0.04 : 0.022, 0, 34, 'music');
+        if (accent) {
+          this.noise(0.07 * durScale, 'lowpass', 300, 0.02, 0, 1.1, 'music');
+          const bell = step % 8 === 0 ? 587.33 : 622.25;
+          this.tone(bell, 0.34 * durScale, 'sine', 0.009, 0.015, bell * 0.994, 'music');
+        } else if (step % 4 === 2) {
+          this.noise(0.045 * durScale, 'bandpass', 1500, 0.013, 0, 2.4, 'music');
+        } else if (dense) {
+          this.tone(110, 0.07 * durScale, 'triangle', 0.01, 0, 88, 'music');
+        }
+        break;
+      }
+      case 'forest': {
+        // Agile woodland tom pulse + airy pentatonic pluck
+        this.tone(accent ? 92 : 74, (accent ? 0.17 : 0.11) * durScale, 'sine', accent ? 0.036 : 0.022, 0, 48, 'music');
+        if (accent) {
+          this.noise(0.045 * durScale, 'bandpass', 720, 0.016, 0, 1.4, 'music');
+        } else if (step % 4 === 2) {
+          this.noise(0.035 * durScale, 'highpass', 2200, 0.011, 0, 1.5, 'music');
+        }
+        if (step % 2 === 0 || dense) {
+          const notes = [392.0, 440.0, 493.88, 587.33];
+          const n = notes[step % notes.length];
+          this.tone(n, 0.18 * durScale, 'triangle', dense && !accent ? 0.009 : 0.013, 0.01, n * 0.995, 'music');
+        }
+        break;
+      }
+      case 'citadel': {
+        // Deep tense fortress bass pulse + metallic strike on downbeats
+        const bassSeq = [55.0, 55.0, 58.27, 55.0, 49.0, 55.0, 61.74, 55.0];
+        const freq = bassSeq[step % bassSeq.length];
+        this.tone(freq, (accent ? 0.24 : 0.15) * durScale, 'triangle', accent ? 0.044 : 0.028, 0, freq * 0.86, 'music');
+        this.tone(freq * 2, (accent ? 0.14 : 0.09) * durScale, 'sine', accent ? 0.02 : 0.011, 0, freq * 1.85, 'music');
+        if (accent) {
+          this.noise(0.065 * durScale, 'lowpass', 380, 0.024, 0, 1.2, 'music');
+          this.noise(0.035 * durScale, 'bandpass', 1900, 0.012, 0, 2.8, 'music');
+        } else if (step % 4 === 2 || dense) {
+          this.noise(0.03 * durScale, 'bandpass', 1100, 0.011, 0, 2.0, 'music');
+        }
+        break;
+      }
+      case 'tavern':
+      default: {
+        // Rhythmic war-drum pulse + warm folk accent
+        this.tone(accent ? 76 : 62, (accent ? 0.2 : 0.12) * durScale, 'sine', accent ? 0.042 : 0.024, 0, 38, 'music');
+        if (accent) {
+          this.noise(0.06 * durScale, 'lowpass', 360, 0.022, 0, 1.2, 'music');
+        } else if (step % 4 === 2) {
+          this.noise(0.035 * durScale, 'bandpass', 1200, 0.014, 0, 2, 'music');
+        } else if (dense) {
+          const pluck = step % 8 < 4 ? 293.66 : 329.63;
+          this.tone(pluck, 0.12 * durScale, 'triangle', 0.01, 0, pluck * 0.99, 'music');
+        }
+        break;
+      }
+    }
+  }
+
   private scheduleAmbience(): void {
     if (
+      this.levels.music === 0 || !this.ctx ||
       this.ambienceTimer !== null ||
       this.ambienceMode === 'none' ||
       this.userMuted ||
@@ -96,30 +278,34 @@ class SoundEngine {
     ) {
       return;
     }
-    const delay = this.ambienceMode === 'battle' ? 460 : 1450;
+    const baseDelay =
+      this.ambienceMode === 'battle'
+        ? this.biome === 'crypt'
+          ? 520
+          : this.biome === 'forest'
+            ? 430
+            : this.biome === 'citadel'
+              ? 440
+              : 460
+        : this.biome === 'crypt'
+          ? 1750
+          : this.biome === 'forest'
+            ? 1300
+            : this.biome === 'citadel'
+              ? 1550
+              : 1450;
+    const tempo = this.ambienceMode === 'battle' ? this.getBattleTempoMult() : 1;
+    const delay = Math.round(baseDelay / tempo);
+
     this.ambienceTimer = window.setTimeout(() => {
       this.ambienceTimer = null;
       if (this.ambienceMode === 'none') return;
       if (this.ctx && this.ctx.state === 'running' && !this.userMuted && !this.systemMuted) {
         const step = this.ambienceStep++;
         if (this.ambienceMode === 'battle') {
-          // Rhythmic war-drum pulse + low battle brass drone on downbeats
-          const accent = step % 4 === 0;
-          this.tone(accent ? 76 : 62, accent ? 0.2 : 0.12, 'sine', accent ? 0.042 : 0.024, 0, 38);
-          if (accent) {
-            this.noise(0.06, 'lowpass', 360, 0.022);
-          } else if (step % 4 === 2) {
-            this.noise(0.035, 'bandpass', 1200, 0.014, 0, 2);
-          }
+          this.playBiomeBattleStep(step, this.getBattleTempoMult());
         } else {
-          // Medieval tavern lute / harp arpeggio in D Dorian
-          const motif = [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66];
-          const root = step % 8 < 4 ? 146.83 : 130.81;
-          const note = motif[step % motif.length];
-          this.tone(note, 0.65, 'triangle', 0.022, 0, note * 0.996);
-          if (step % 2 === 0) {
-            this.tone(root, 0.9, 'sine', 0.018, 0.02, root * 0.998);
-          }
+          this.playBiomePrepStep(step);
         }
       }
       this.scheduleAmbience();
@@ -136,6 +322,24 @@ class SoundEngine {
       if (AudioCtx) {
         try {
           this.ctx = new AudioCtx();
+          let masterOut: AudioNode = this.ctx.destination;
+          if (typeof this.ctx.createDynamicsCompressor === 'function') {
+            const compressor = this.ctx.createDynamicsCompressor();
+            compressor.threshold.value = -14;
+            compressor.knee.value = 12;
+            compressor.ratio.value = 4;
+            compressor.attack.value = 0.005;
+            compressor.release.value = 0.12;
+            compressor.connect(this.ctx.destination);
+            masterOut = compressor;
+          }
+          for (const channel of ['music', 'effects'] as const) {
+            const bus = this.ctx.createGain();
+            bus.gain.value = this.levels[channel] / 100;
+            bus.connect(masterOut);
+            this.buses[channel] = bus;
+          }
+          this.scheduleAmbience();
         } catch {
           this.ctx = null;
           return;
@@ -179,6 +383,7 @@ class SoundEngine {
     volume = 0.11,
     delay = 0,
     freqEnd?: number,
+    channel: AudioChannel = 'effects',
   ): void {
     if (!this.canPlay || !this.ctx) return;
     const now = this.ctx.currentTime + delay;
@@ -196,7 +401,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.buses[channel]!);
     osc.onended = () => {
       osc.disconnect();
       gain.disconnect();
@@ -212,6 +417,7 @@ class SoundEngine {
     volume = 0.08,
     delay = 0,
     q = 1.2,
+    channel: AudioChannel = 'effects',
   ): void {
     if (!this.canPlay || !this.ctx) return;
     const buf = this.getNoiseBuffer();
@@ -233,7 +439,7 @@ class SoundEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.buses[channel]!);
     src.onended = () => {
       src.disconnect();
       filter.disconnect();
@@ -254,8 +460,19 @@ class SoundEngine {
     this.tone(this.jitter(320, 0.05), 0.045, 'sine', 0.07, 0, 440);
   }
 
-  public playDrop(): void {
+  public playDrop(item?: ItemId): void {
     this.unlock();
+    if (item === 'bow' || item === 'shield') {
+      this.tone(this.jitter(215), 0.09, 'triangle', 0.08, 0, 105);
+      this.noise(0.055, 'lowpass', 940, 0.055);
+      return;
+    }
+    if (item && ['poison_staff', 'power_rune', 'fire_orb', 'flame_blade', 'venom_fang', 'aegis', 'potion', 'blood_elixir', 'vamp_fang'].includes(item)) {
+      this.tone(660, 0.14, 'sine', 0.048);
+      this.tone(990, 0.19, 'sine', 0.035, 0.035);
+      return;
+    }
+    this.tone(this.jitter(1380), 0.103, 'sine', 0.035);
     this.tone(this.jitter(260, 0.05), 0.055, 'triangle', 0.08, 0, 175);
     this.noise(0.035, 'lowpass', 700, 0.04);
   }
@@ -312,6 +529,65 @@ class SoundEngine {
     this.tone(110, 0.45, 'sawtooth', 0.09, 0, 98);
     this.tone(164.8, 0.42, 'triangle', 0.07, 0.04, 146.8);
     this.noise(0.28, 'lowpass', 320, 0.05, 0);
+  }
+
+  public playHeroSelect(heroClass: 'knight' | 'rogue' | 'alchemist'): void {
+    this.unlock();
+    if (heroClass === 'knight') {
+      // Звон стали и тяжёлой брони
+      this.noise(0.055, 'highpass', 2600, 0.07, 0, 1.6);
+      this.tone(this.jitter(587.33, 0.03), 0.14, 'triangle', 0.095, 0, 520);
+      this.tone(this.jitter(1174.66, 0.03), 0.22, 'sine', 0.065, 0.015, 1090);
+      this.tone(this.jitter(1760, 0.03), 0.16, 'sine', 0.038, 0.03, 1680);
+    } else if (heroClass === 'rogue') {
+      // Быстрый свист клинка
+      this.noise(0.075, 'bandpass', this.jitter(2400, 0.06), 0.075, 0, 2.2);
+      this.noise(0.045, 'highpass', 3600, 0.05, 0.02, 1.4);
+      this.tone(this.jitter(1420, 0.05), 0.085, 'triangle', 0.075, 0, 520);
+      this.tone(this.jitter(880, 0.05), 0.07, 'sine', 0.055, 0.03, 420);
+    } else {
+      // Алхимический бульк + стеклянный звон
+      this.tone(this.jitter(280, 0.05), 0.075, 'sine', 0.085, 0, 560);
+      this.tone(this.jitter(390, 0.05), 0.08, 'sine', 0.075, 0.045, 720);
+      this.tone(this.jitter(1568, 0.03), 0.18, 'sine', 0.05, 0.08, 1540);
+      this.tone(this.jitter(2349, 0.03), 0.14, 'sine', 0.032, 0.095, 2320);
+    }
+  }
+
+  public playModifierPick(): void {
+    this.unlock();
+    // Благородный магический аккорд (Gadd9)
+    this.tone(392.0, 0.18, 'triangle', 0.09, 0);
+    this.tone(493.88, 0.2, 'triangle', 0.085, 0.045);
+    this.tone(587.33, 0.24, 'sine', 0.09, 0.09);
+    this.tone(880.0, 0.34, 'sine', 0.095, 0.135);
+    this.tone(1174.66, 0.28, 'sine', 0.05, 0.165);
+  }
+
+  public playLoopAdvance(): void {
+    this.unlock();
+    // Торжественная короткая фанфара перехода на новый Круг
+    this.tone(146.83, 0.42, 'triangle', 0.08, 0);
+    this.tone(293.66, 0.14, 'triangle', 0.1, 0);
+    this.tone(440.0, 0.15, 'triangle', 0.105, 0.09);
+    this.tone(587.33, 0.18, 'triangle', 0.115, 0.18);
+    this.tone(739.99, 0.28, 'sine', 0.11, 0.27);
+    this.tone(880.0, 0.38, 'sine', 0.12, 0.32);
+  }
+
+  public playSlotLock(locked: boolean): void {
+    this.unlock();
+    if (locked) {
+      // Чёткий металлический щелчок закрытия замка
+      this.noise(0.03, 'highpass', 2800, 0.055, 0, 1.8);
+      this.tone(this.jitter(920, 0.04), 0.055, 'triangle', 0.085, 0, 540);
+      this.tone(this.jitter(1480, 0.04), 0.05, 'sine', 0.05, 0.012, 1120);
+    } else {
+      // Более лёгкий восходящий щелчок снятия замка
+      this.noise(0.028, 'bandpass', 2200, 0.045, 0, 2.0);
+      this.tone(this.jitter(560, 0.04), 0.055, 'triangle', 0.075, 0, 880);
+      this.tone(this.jitter(1140, 0.04), 0.05, 'sine', 0.045, 0.012, 1420);
+    }
   }
 
   // === COMBAT ===
@@ -378,6 +654,29 @@ class SoundEngine {
 
   public playPoisonTick(): void {
     this.noise(0.055, 'bandpass', this.jitter(2500, 0.1), 0.035, 0, 3.0);
+  }
+
+  public playFatigue(isStart = false): void {
+    if (isStart) {
+      // Тревожный приглушённый двойной импульс старта Изнурения
+      this.tone(92, 0.16, 'sine', 0.1, 0, 54);
+      this.tone(138, 0.15, 'triangle', 0.06, 0.01, 86);
+      this.noise(0.14, 'lowpass', 280, 0.055, 0, 1.0);
+      this.tone(86, 0.2, 'sine', 0.095, 0.15, 48);
+      this.tone(128, 0.18, 'triangle', 0.055, 0.16, 78);
+    } else {
+      // Приглушённый тревожный тик Изнурения
+      this.tone(this.jitter(96, 0.05), 0.12, 'sine', 0.07, 0, 58);
+      this.tone(this.jitter(144, 0.05), 0.1, 'triangle', 0.04, 0.008, 118);
+      this.noise(0.075, 'lowpass', 300, 0.035, 0, 1.1);
+    }
+  }
+
+  public playBossTelegraph(): void {
+    // Короткий низкий нарастающий сигнал перед сильным ударом босса
+    this.tone(95, 0.26, 'sawtooth', 0.075, 0, 210);
+    this.tone(142, 0.24, 'triangle', 0.06, 0.025, 315);
+    this.noise(0.22, 'lowpass', 340, 0.045, 0, 1.2);
   }
 
   public playVictory(): void {

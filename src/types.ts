@@ -141,6 +141,7 @@ export interface MetaState {
   bestWave: number;
   upgrades: Record<UpgradeId, number>;
   selectedHero?: HeroClassId;
+  preferredSpeed?: 1 | 2;
   tutorialDone?: boolean;
   noAds?: boolean;
   starterPackBought?: boolean;
