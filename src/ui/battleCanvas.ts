@@ -1,8 +1,8 @@
 import { FloorMarks } from './arenaEnvironment';
 import { sound } from '../audio/sound';
 import { getBiomeForWave } from '../config/biomes';
-import { formatStat, t, tEnemyName, tHeroName } from '../i18n';
-import { FATIGUE_START_SECONDS, type BattleSimulation } from '../systems/battleEngine';
+import { t, tEnemyName, tHeroName } from '../i18n';
+import type { BattleSimulation } from '../systems/battleEngine';
 import type { BattleEvent } from '../types';
 import { ArenaBackdrop, roundRectPath } from './biomeBackdrops';
 import { drawFighterSprite, type AttackStyle, type RigWeaponKind, type FighterDrawParams } from './fighterArt';
@@ -35,6 +35,9 @@ type EffectKind =
   | 'dagger_slash'
   | 'axe_cleave'
   | 'arrow'
+  | 'fire_orb'
+  | 'block'
+  | 'flame_slash'
   | 'shield_arc'
   | 'heal_motes'
   | 'poison_orb'
@@ -49,6 +52,8 @@ interface VisualEffect {
   life: number;
   maxLife: number;
   seed: number;
+  heavy?: boolean;
+  offset?: number;
 }
 
 export class BattleCanvasRenderer {
@@ -195,6 +200,7 @@ export class BattleCanvasRenderer {
 
       if (ev.type === 'damage' || ev.type === 'crit') {
         const isCrit = ev.type === 'crit';
+        const heavy = isCrit || ev.amount >= 25;
         const fullyBlocked =
           ev.target === 'player' && (ev.absorbed ?? 0) >= ev.amount && ev.amount > 0;
         const at = ev.target === 'enemy' ? 1 - this.heroAnchor : this.heroAnchor;
@@ -203,54 +209,30 @@ export class BattleCanvasRenderer {
           this.ground.add('crack', at);
         }
         if (ev.target === 'enemy') {
-          this.enemyRecoil = isCrit ? 1 : 0.72;
-          this.enemyHitFlash = reduced ? 0.32 : 1;
+          if (reduced || !ev.sourceDefId) this.enemyHitFlash = 0.32;
           if (ev.sourceDefId !== undefined) {
             sound.playWeaponHit(ev.sourceDefId, isCrit);
             this.playerAttack = 0.001;
-            this.playerAttackStyle =
-              ev.sourceDefId === 'dagger'
-                ? 'stab'
-                : ev.sourceDefId === 'axe'
-                  ? 'cleave'
-                  : ev.sourceDefId === 'bow'
-                    ? 'shoot'
-                    : 'slash';
-            this.spawnWeaponEffect(ev.sourceDefId, px, cy, ex, cy);
+            const id = ev.sourceDefId;
+            this.playerAttackStyle = id === 'bow' ? 'shoot' : id === 'fire_orb' ? 'cast'
+              : id === 'dagger' || id === 'venom_fang' || id === 'vamp_fang' ? 'stab'
+              : id === 'axe' || id === 'greatsword' ? 'cleave' : 'slash';
+            this.spawnWeaponEffect(id, px, cy, ex, heavy);
             this.spawnDust(px - 8, floorY + 2, -1);
           }
         } else {
           sound.playEnemyHit(fullyBlocked);
           this.enemyAttack = 0.001;
           this.bossTelegraphPlayed = false;
-          if (fullyBlocked) {
-            this.playerBlock = 1;
-            this.playerRecoil = 0.3;
-          } else {
-            this.playerRecoil = 0.8;
-          }
-          this.playerHitFlash = reduced ? 0.25 : fullyBlocked ? 0.38 : 1;
+          if (fullyBlocked) this.playerBlock = 1;
+          if (reduced) this.playerHitFlash = 0.25;
           this.spawnDust(ex + 8, floorY + 2, 1);
+          const contact = px + (fullyBlocked ? 31 : 9) * this.fighterScale;
           this.effects.push({
-            kind: 'enemy_strike',
-            x1: px,
-            y1: cy,
-            x2: px,
-            y2: cy,
-            life: 0.24,
-            maxLife: 0.24,
-            seed: Math.random(),
+            kind: fullyBlocked ? 'block' : 'enemy_strike', heavy,
+            x1: px, y1: cy, x2: contact, y2: cy,
+            life: 0.34, maxLife: 0.34, seed: Math.random(),
           });
-        }
-        if (!reduced) {
-          if (isCrit) {
-            this.shakeTime = 0.19;
-            this.shakeMag = 6.5;
-            this.hitStop = 0.028;
-          } else {
-            this.shakeTime = Math.max(this.shakeTime, 0.07);
-            this.shakeMag = Math.max(this.shakeMag, 2.0);
-          }
         }
         this.showNumber({
           x: targetX + jitterX,
@@ -261,16 +243,10 @@ export class BattleCanvasRenderer {
               ? `-${ev.amount}!`
               : `-${ev.amount}`,
           color: fullyBlocked ? '#84b2e0' : isCrit ? '#e5b54f' : '#e0534b',
-          scale: isCrit ? 1.4 : fullyBlocked ? 0.98 : 1.05,
+          scale: fullyBlocked ? 0.98 : isCrit ? 1.45 : heavy ? 1.28 : 1.05,
           life: 0.88,
           maxLife: 0.88,
         });
-        this.spawnParticles(
-          targetX,
-          cy,
-          fullyBlocked ? '#6899cc' : isCrit ? '#e5b54f' : '#c43c35',
-          isCrit ? 10 : 5,
-        );
       } else if (ev.type === 'armor') {
         sound.playShield();
         this.playerBlock = 0.85;
@@ -321,12 +297,12 @@ export class BattleCanvasRenderer {
         this.playerAttackStyle = 'cast';
         this.effects.push({
           kind: 'poison_orb',
-          x1: px + 24,
-          y1: cy - 8,
+          x1: px + 32 * this.fighterScale,
+          y1: cy - 32 * this.fighterScale,
           x2: ex - 10,
           y2: cy - 4,
-          life: 0.26,
-          maxLife: 0.26,
+          life: 0.34,
+          maxLife: 0.34,
           seed: Math.random(),
         });
         this.showNumber({
@@ -401,55 +377,50 @@ export class BattleCanvasRenderer {
   private spawnWeaponEffect(
     defId: BattleEvent['sourceDefId'],
     px: number,
-    py: number,
+    cy: number,
     ex: number,
-    ey: number,
+    heavy: boolean,
   ): void {
-    const seed = Math.random();
-    if (defId === 'bow') {
-      this.effects.push({
-        kind: 'arrow',
-        x1: px + 22,
-        y1: py - 10 + (seed - 0.5) * 14,
-        x2: ex - 10,
-        y2: ey - 6 + (seed - 0.5) * 14,
-        life: 0.22,
-        maxLife: 0.22,
-        seed,
-      });
-    } else if (defId === 'dagger') {
-      this.effects.push({
-        kind: 'dagger_slash',
-        x1: ex,
-        y1: ey,
-        x2: ex,
-        y2: ey,
-        life: 0.18,
-        maxLife: 0.18,
-        seed,
-      });
-    } else if (defId === 'axe') {
-      this.effects.push({
-        kind: 'axe_cleave',
-        x1: ex,
-        y1: ey,
-        x2: ex,
-        y2: ey,
-        life: 0.28,
-        maxLife: 0.28,
-        seed,
-      });
-    } else {
-      this.effects.push({
-        kind: 'sword_slash',
-        x1: ex,
-        y1: ey,
-        x2: ex,
-        y2: ey,
-        life: 0.24,
-        maxLife: 0.24,
-        seed,
-      });
+    const kind = defId === 'bow' ? 'arrow' : defId === 'fire_orb' ? 'fire_orb'
+      : defId === 'flame_blade' ? 'flame_slash'
+      : this.playerAttackStyle === 'stab' ? 'dagger_slash'
+      : this.playerAttackStyle === 'cleave' ? 'axe_cleave' : 'sword_slash';
+    const duration = kind === 'dagger_slash' ? 0.25 : kind === 'axe_cleave' ? 0.4 : 0.33;
+    this.effects.push({
+      kind, heavy, seed: Math.random(),
+      x1: px + 30 * this.fighterScale, y1: cy - 13 * this.fighterScale,
+      x2: ex - 9 * this.fighterScale, y2: cy,
+      life: duration, maxLife: duration,
+    });
+  }
+
+  // Resolve only the visual reaction at contact. HP and trigger timing stay in the simulation.
+  private advanceEffects(dt: number, reduced: boolean, heroOffset: number, foeOffset: number): void {
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const fx = this.effects[i];
+      const hitsHero = fx.kind === 'block' || fx.kind === 'enemy_strike';
+      fx.offset = hitsHero ? heroOffset : foeOffset;
+      const before = fx.life;
+      fx.life -= dt;
+      if (fx.life <= 0) this.effects.splice(i, 1);
+      const contact = fx.maxLife * 0.5;
+      if (reduced || before <= contact || fx.life > contact ||
+          fx.kind === 'heal_motes' || fx.kind === 'shield_arc') continue;
+      const block = fx.kind === 'block';
+      const power = fx.heavy ? 1 : 0.76;
+      if (hitsHero) {
+        this.playerRecoil = block ? 0.32 : power;
+        this.playerHitFlash = block ? 0.24 : 0.58;
+      } else {
+        this.enemyRecoil = Math.max(this.enemyRecoil, power);
+        this.enemyHitFlash = fx.kind === 'poison_orb' ? 0.32 : fx.heavy ? 0.65 : 0.52;
+      }
+      this.spawnParticles(fx.x2 + fx.offset, fx.y2, impactTint(fx.kind), fx.heavy ? 11 : 6);
+      if (fx.heavy && !block) {
+        this.shakeTime = 0.14;
+        this.shakeMag = 4;
+        this.hitStop = 0.032;
+      }
     }
   }
 
@@ -624,6 +595,7 @@ export class BattleCanvasRenderer {
     const travel = Math.min(1, Math.max(0, ex - px - fighterScale * 117) / Math.max(1, heroStep + enemyStep));
     const heroX = px + heroStep * travel;
     const foeX = ex - enemyStep * travel;
+    this.advanceEffects(animDt, reduced, heroX - px, foeX - ex);
     if (heroLanded) this.ground.add('dust', (heroX + 28 * fighterScale) / w);
     if (foeLanded) this.ground.add('dust', (foeX - 28 * fighterScale) / w);
 
@@ -669,7 +641,7 @@ export class BattleCanvasRenderer {
       death: this.enemyDeath,
       hasArmor: sim.enemy.armor > 0,
       isPoisoned: sim.enemy.poisonStacks > 0,
-      scale: fighterScale,
+      scale: fighterScale * (biome.id === 'forest' && sim.wave % 5 === 1 ? 1.19 : 1),
     });
 
     if (!reduced) this.backdrop.foreground(ctx, biome.id, w, h, time);
@@ -694,7 +666,7 @@ export class BattleCanvasRenderer {
     if (this.effects.length > 32) this.effects.splice(0, this.effects.length - 32);
 
     // Weapon & skill VFX
-    this.renderVisualEffects(ctx, dt);
+    this.renderVisualEffects(ctx, reduced);
 
     // Status bars with trailing ghost damage & smoothly interpolated enemy attack wind-up
     const barW = Math.min(196, w * 0.39);
@@ -752,26 +724,6 @@ export class BattleCanvasRenderer {
       sim.isBoss,
       enemyCdRatio,
     );
-
-    // Elapsed clock & Fatigue with crisp dark pill backdrop
-    ctx.font = '700 12px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    const isFatigue = sim.elapsed >= FATIGUE_START_SECONDS;
-    const fatigueLabel = isFatigue ? ` · ${t('fatigue').toUpperCase()}` : '';
-    const clockText = `${formatStat(sim.elapsed, 1)} ${t('sec')}${fatigueLabel}`;
-    const clockW = Math.max(54, ctx.measureText(clockText).width + 20);
-    const clockY = Math.max(62, floorY - Math.min(240, 126 * fighterScale));
-    ctx.save();
-    ctx.fillStyle = 'rgba(14, 10, 7, 0.72)';
-    ctx.strokeStyle = isFatigue ? 'rgba(210, 142, 240, 0.65)' : 'rgba(255, 224, 170, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    roundRectPath(ctx, w * 0.5 - clockW / 2, clockY - 14, clockW, 20, 10);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = isFatigue ? '#e3b0ff' : '#e6d5b8';
-    ctx.fillText(clockText, w * 0.5, clockY);
-    ctx.restore();
 
     // Particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -863,98 +815,15 @@ export class BattleCanvasRenderer {
     ctx.restore();
   }
 
-  private renderVisualEffects(ctx: CanvasRenderingContext2D, dt: number): void {
-    for (let i = this.effects.length - 1; i >= 0; i--) {
-      const fx = this.effects[i];
-      fx.life -= dt;
-      if (fx.life <= 0) {
-        this.effects.splice(i, 1);
-        continue;
-      }
-
-      const t = 1 - fx.life / fx.maxLife; // 0 -> 1
-      const fade = Math.max(0, 1 - t);
-
+  private renderVisualEffects(ctx: CanvasRenderingContext2D, reduced: boolean): void {
+    for (const fx of this.effects) {
+      const t = 1 - fx.life / fx.maxLife;
+      const fade = 1 - t;
       ctx.save();
-      if (fx.kind === 'sword_slash') {
-        const x = fx.x1 - 8;
-        const y = fx.y1 - 4;
-        const a0 = -0.95 + t * 0.45;
-        const a1 = 0.5 + t * 0.25;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = fade * 0.35;
-        ctx.strokeStyle = '#f0c259';
-        ctx.lineWidth = 11 * fade + 2;
-        ctx.beginPath();
-        ctx.arc(x - 16, y + 6, 38, a0, a1);
-        ctx.stroke();
-        ctx.globalAlpha = fade * 0.88;
-        ctx.strokeStyle = '#fff5e0';
-        ctx.lineWidth = 3.6 * fade + 1;
-        ctx.beginPath();
-        ctx.arc(x - 16, y + 6, 38, a0 + 0.08, a1 - 0.04);
-        ctx.stroke();
-      } else if (fx.kind === 'dagger_slash') {
-        const ox = (fx.seed - 0.5) * 16;
-        const oy = (fx.seed - 0.5) * 14;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = fade * 0.32;
-        ctx.strokeStyle = '#9ec7f0';
-        ctx.lineWidth = 6 * fade + 1;
-        ctx.beginPath();
-        ctx.moveTo(fx.x1 - 20 + ox, fx.y1 - 15 + oy);
-        ctx.lineTo(fx.x1 + 16 + ox, fx.y1 + 11 + oy);
-        ctx.moveTo(fx.x1 + 14 + ox, fx.y1 - 17 + oy);
-        ctx.lineTo(fx.x1 - 16 + ox, fx.y1 + 9 + oy);
-        ctx.stroke();
-        ctx.globalAlpha = fade * 0.82;
-        ctx.strokeStyle = '#eef5fc';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(fx.x1 - 18 + ox, fx.y1 - 14 + oy);
-        ctx.lineTo(fx.x1 + 14 + ox, fx.y1 + 10 + oy);
-        ctx.moveTo(fx.x1 + 12 + ox, fx.y1 - 16 + oy);
-        ctx.lineTo(fx.x1 - 14 + ox, fx.y1 + 8 + oy);
-        ctx.stroke();
-      } else if (fx.kind === 'axe_cleave') {
-        // Более тяжёлая дуга сверху вниз
-        ctx.globalAlpha = fade * 0.68;
-        ctx.strokeStyle = '#ead7b7';
-        ctx.lineWidth = 5 * fade + 1.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(fx.x1 - 18, fx.y1 + 10, 44, -1.25 + t * 0.5, 0.25 + t * 0.2);
-        ctx.stroke();
-      } else if (fx.kind === 'arrow') {
-        // Стрела по лёгкой параболе, быстро тающая у цели
-        const prog = Math.min(1, t * 1.25);
-        const curX = fx.x1 + (fx.x2 - fx.x1) * prog;
-        const arcY = -Math.sin(prog * Math.PI) * 18;
-        const curY = fx.y1 + (fx.y2 - fx.y1) * prog + arcY;
-        const prevProg = Math.max(0, prog - 0.14);
-        const tailX = fx.x1 + (fx.x2 - fx.x1) * prevProg;
-        const tailY = fx.y1 + (fx.y2 - fx.y1) * prevProg - Math.sin(prevProg * Math.PI) * 18;
-
-        ctx.globalAlpha = fade * 0.78;
-        ctx.strokeStyle = '#e5cf9e';
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(tailX, tailY);
-        ctx.lineTo(curX, curY);
-        ctx.stroke();
-
-        // Наконечник
-        ctx.fillStyle = '#eef3f8';
-        ctx.beginPath();
-        ctx.arc(curX, curY, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (fx.kind === 'shield_arc') {
-        // Сдержанная стальная дуга-барьер перед героем
-        ctx.globalAlpha = fade * 0.58;
-        ctx.strokeStyle = '#84b2e0';
+      if (fx.kind === 'shield_arc') {
+        ctx.globalAlpha = fade * 0.85;
+        ctx.strokeStyle = '#9decff';
         ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(fx.x1 - 18, fx.y1, 34 + t * 5, -0.75, 0.75);
         ctx.stroke();
@@ -974,26 +843,8 @@ export class BattleCanvasRenderer {
           ctx.lineTo(mx, my + 3);
           ctx.stroke();
         }
-      } else if (fx.kind === 'poison_orb') {
-        // Маленький зелёный сгусток со шлейфом
-        const prog = Math.min(1, t * 1.15);
-        const curX = fx.x1 + (fx.x2 - fx.x1) * prog;
-        const curY = fx.y1 + (fx.y2 - fx.y1) * prog - Math.sin(prog * Math.PI) * 24;
-        ctx.globalAlpha = fade * 0.7;
-        ctx.fillStyle = '#5ec467';
-        ctx.beginPath();
-        ctx.arc(curX, curY, 4.2 * fade + 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (fx.kind === 'enemy_strike') {
-        // Короткий багровый росчерк удара врага
-        ctx.globalAlpha = fade * 0.62;
-        ctx.strokeStyle = '#e0534b';
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(fx.x1 + 16, fx.y1 - 18);
-        ctx.lineTo(fx.x1 - 14, fx.y1 + 14);
-        ctx.stroke();
+      } else if (!reduced) {
+        drawStrike(ctx, fx, t, this.fighterScale);
       }
       ctx.restore();
     }
@@ -1194,5 +1045,108 @@ export class BattleCanvasRenderer {
         }
       });
     }
+  }
+}
+
+function impactTint(kind: EffectKind): string {
+  switch (kind) {
+    case 'block': return '#69dfff';
+    case 'poison_orb': return '#94ff55';
+    case 'flame_slash':
+    case 'fire_orb': return '#ff7625';
+    case 'enemy_strike': return '#ff6445';
+    case 'dagger_slash': return '#b9ebff';
+    default: return '#ffc456';
+  }
+}
+
+function drawStrike(c: CanvasRenderingContext2D, fx: VisualEffect, t: number, scale: number) {
+  const tint = impactTint(fx.kind);
+  const missile = fx.kind === 'arrow' || fx.kind === 'fire_orb' || fx.kind === 'poison_orb';
+  const block = fx.kind === 'block';
+  const swing = Math.min(1, t * 2);
+  const lift = missile ? 14 * scale : 0;
+  const target = fx.x2 + (fx.offset ?? 0);
+  const x = missile ? fx.x1 + (target - fx.x1) * swing : target;
+  const y = missile ? fx.y1 + (fx.y2 - fx.y1) * swing - Math.sin(Math.PI * swing) * lift : fx.y2;
+  c.translate(x, y);
+  const size = scale * (fx.heavy ? 1.16 : 1);
+  c.scale(size, size);
+  c.globalCompositeOperation = 'lighter';
+  const fade = Math.min(1, (1 - t) * 2);
+  if (missile && t < 0.5) {
+    c.rotate(Math.atan2(fx.y2 - fx.y1 - Math.PI * lift * Math.cos(Math.PI * swing), fx.x2 - fx.x1));
+    const arrow = fx.kind === 'arrow';
+    const radius = arrow ? 2 : 7;
+    const tail = c.createLinearGradient(-40, 0, 0, 0);
+    tail.addColorStop(0, tint + '00');
+    tail.addColorStop(0.8, tint);
+    tail.addColorStop(1, '#fffddc');
+    c.fillStyle = tail;
+    c.beginPath();
+    c.moveTo(-40, 0);
+    c.quadraticCurveTo(-18, arrow ? -1 : -11, 0, -radius);
+    c.lineTo(0, radius);
+    c.quadraticCurveTo(-14, arrow ? 1 : 7, -40, 0);
+    c.fill();
+    c.fillStyle = '#fff6cb';
+    c.beginPath();
+    if (arrow) {
+      c.moveTo(-20, 0);
+      c.lineTo(-29, -4);
+      c.lineTo(-26, 0);
+      c.lineTo(-29, 4);
+      c.closePath();
+      c.moveTo(7, 0);
+      c.lineTo(-5, -4);
+      c.lineTo(-3, 0);
+      c.lineTo(-5, 4);
+    } else {
+      for (let i = 1; i <= 5; i++) {
+        const dx = (i * 7 + swing * 24) % 35;
+        const dy = Math.sin(i * 4 + swing * 5) * 9;
+        c.moveTo(-dx, dy);
+        c.arc(-dx, dy, 1.5 - dx / 30, 0, Math.PI * 2);
+      }
+      c.moveTo(5, 0);
+      c.arc(0, 0, 5, 0, Math.PI * 2);
+    }
+    c.fill();
+  } else if (!missile && t > 0.21) {
+    c.save();
+    const reach = block ? 31 : fx.kind === 'dagger_slash' ? 30 : 43;
+    const angle = block ? 0 : fx.kind === 'enemy_strike' ? 0.87 : -0.82;
+    c.rotate(angle + (block ? 0 : (t - 0.5) * 1.2));
+    c.translate(block ? 0 : (t - 0.5) * 26, 0);
+    for (const width of [15, 7, 2]) {
+      c.globalAlpha = fade * Math.min(1, (t - 0.21) * 5) * (width === 15 ? 0.22 : 0.8);
+      c.fillStyle = width === 2 ? '#fffbea' : tint;
+      c.beginPath();
+      c.moveTo(-21, -reach);
+      c.quadraticCurveTo(22, -9, -9, reach);
+      c.quadraticCurveTo(22 - width * 2, -9, -21, -reach);
+      c.fill();
+    }
+    c.restore();
+  }
+  if (t < 0.5 && !missile) return;
+  const radius = t < 0.5 ? 15 : 36;
+  const glow = c.createRadialGradient(0, 0, 0, 0, 0, radius);
+  glow.addColorStop(0, '#fff6cf');
+  glow.addColorStop(0.23, tint + '98');
+  glow.addColorStop(1, tint + '00');
+  c.globalAlpha = fade * fade * 0.8;
+  c.fillStyle = glow;
+  c.fillRect(-radius, -radius, radius * 2, radius * 2);
+  if (t < 0.5) return;
+  c.rotate(fx.seed * Math.PI);
+  c.fillStyle = '#fffad6';
+  for (let i = 0; i < 8; i++) {
+    c.rotate(Math.PI / 4);
+    c.beginPath();
+    c.moveTo(-2, 0);
+    c.lineTo(0, (i % 2 ? 15 : 34) * fade);
+    c.lineTo(2, 0);
+    c.fill();
   }
 }

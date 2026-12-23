@@ -80,6 +80,9 @@ try {
   assert.equal(await cards.first().getAttribute('data-uid'), firstItem);
   await page.waitForFunction(value => document.querySelector('[data-gold]').textContent === value, initialGold);
 
+  await resize(390, 844);
+  assert.equal(await cards.first().locator('.item-lv').innerText(), '1');
+  assert(await page.locator('.bench-slots').getAttribute('aria-label'));
   // Rogue starts with adjacent daggers in row two.
   await page.locator('.grid-cell').first().focus();
   for (const k of ['ArrowDown', 'Enter', 'ArrowRight', 'Enter']) await page.keyboard.press(k);
@@ -96,12 +99,19 @@ try {
   await page.locator('[value=replace]').click();
   await page.locator('.wave-heading').waitFor();
   assert.equal(await page.locator('.grid-item-slot .lv-2').count(), 0);
+  await press('expand');
+  for (const [w, h] of [[390, 844], [1280, 720]]) {
+    await resize(w, h);
+    const toast = await page.locator('.inspector-bar .toast').boundingBox();
+    const header = await page.locator('.prep-header').boundingBox();
+    assert(toast.y >= header.y + header.height);
+  }
 
   await page.evaluate(() => {
     window.__debug.gold(5000);
     window.__debug.wave(15);
     const click = name => document.querySelector(`[data-action="${name}"]`).click();
-    for (let i = 0; i < 3; i++) click('expand');
+    for (let i = 0; i < 2; i++) click('expand');
     for (let i = 0; i < 50 && document.querySelectorAll('.grid-item-slot').length < 20; i++) {
       for (let slot = 0; slot < 3; slot++) {
         const card = document.querySelector(`[data-buy-slot="${slot}"]`);
@@ -112,7 +122,10 @@ try {
   });
   assert.equal(await page.locator('.grid-item-slot').count(), 20);
   await press('battle');
-  for (const [width, height] of [[360, 640], [568, 320], [844, 390], [1366, 768]]) {
+  assert.equal(await page.locator('.toast').count(), 0);
+  await page.waitForFunction(() => document.querySelector('.battle-hud .battle-clock')?.textContent &&
+    document.querySelector('.dock-charge')?.style.transform.startsWith('scaleX('));
+  for (const [width, height] of [[390, 844], [1280, 720], [360, 640], [568, 320], [844, 390], [1366, 768]]) {
     await resize(width, height);
     const dock = await page.locator('.battle-dock').boundingBox();
     assert(dock.y > height * 0.56 + 90, `Dock obscures status at ${width}×${height}`);

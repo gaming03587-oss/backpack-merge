@@ -261,14 +261,12 @@ export function animateStage(
       line(c, m.edge, 1, -10, 25, 10, 25);
       line(c, m.dark, 4, -8, 28, 0, 34, 8, 28);
     } else if (id === 'citadel') {
-      c.translate(w * 0.035, h * 0.61);
-      c.scale(w * 0.001, h * 0.001);
-      c.globalAlpha = 0.6 + 0.19 * Math.sin(t * 2 + side);
-      for (const width of [8, 2]) {
-        const color = width === 8 ? '#fa471c62' : '#ffaf58';
-        line(c, color, width, 0, 0, 42, -8, 82, -23, 60, -38, 94, -43, 119, -52, 128, -75);
-        line(c, color, width * 0.6, 82, -23, 109, -16, 132, -20);
-      }
+      // Reflected lava pools follow the stone rather than tracing mirrored seams.
+      const x = w * (side > 0 ? 0.09 : 0.155);
+      const y = h * (side > 0 ? 0.603 : 0.542);
+      c.globalAlpha = 0.48 + 0.09 * Math.sin(t * 2 + side);
+      c.drawImage(soft, x - w * 0.21, y - h * 0.043, w * 0.42, h * 0.086);
+      c.drawImage(soft, x - w * 0.085, y, w * 0.17, h * 0.012);
     } else {
       c.translate(w * 0.1, h * 0.514 - size * 0.56);
       c.scale(size / 25, size / 25);
@@ -343,11 +341,11 @@ export class FloorMarks {
       c.scale(scale, scale);
       c.globalAlpha = (1 - progress * progress) * 0.82;
       if (kind === 'crack') {
-        c.scale(1, 0.31);
-        for (let j = 0; j < 5; j++) {
-          c.rotate(1.25);
-          line(c, '#ecc99775', 2, 0, 1, 16, 6, 24, -1, 42 + 6 * Math.sin(seed + j), 2);
-          line(c, '#150c17', 2, 0, 0, 16, 5, 24, -2, 42 + 6 * Math.sin(seed + j), 1);
+        const radius = 23 + progress * 24;
+        c.drawImage(this.stamp('#241526bb'), -radius, -7, radius * 2, 15);
+        const grit = this.stamp('#ecbe83a0');
+        for (const side of [-1, 1]) {
+          c.drawImage(grit, side * radius - 14, -4, 28, 7);
         }
       } else if (kind === 'dust') {
         const dust = this.stamp('#ebc89580');
@@ -365,7 +363,7 @@ export class FloorMarks {
         for (let j = 0; j < 8; j++) {
           const x = Math.sin(j * 13 + seed) * 31,
             y = Math.cos(j * 7) * 4;
-          line(c, acid ? '#a0ff5a' : '#ff7935', 1.3, x, y, x + 2 + (j % 5), y - 1);
+          c.drawImage(this.stamp(acid ? '#a0ff5abb' : '#ff7935cc'), x - 5, y - 2, 9 + (j % 5), 4);
         }
       }
       c.restore();

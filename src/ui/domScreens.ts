@@ -48,7 +48,7 @@ import {
 } from '../i18n';
 import type { GameStore } from '../state/store';
 import type { IapCatalogItem, LeaderboardEntry } from '../platform/gamepush';
-import type { BattleSimulation } from '../systems/battleEngine';
+import { FATIGUE_START_SECONDS, type BattleSimulation } from '../systems/battleEngine';
 import {
   canCraft,
   canMerge,
@@ -295,8 +295,9 @@ export class DomScreens {
   private iapBusyId: IapProductId | 'restore' | null = null;
   private recipesOpen = false;
   private lastMergedUid: string | null = null;
+  private battleClock: HTMLElement | null = null;
   private lastTriggerTimers = new Map<string, number>();
-  private dockEls = new Map<string, { tile: HTMLElement; mask: HTMLElement | null }>();
+  private dockEls = new Map<string, { tile: HTMLElement; mask: HTMLElement | null; charge: HTMLElement | null }>();
   private unsubAtlas: (() => void) | null = null;
 
   private readonly onWindowBlur = (): void => {
@@ -378,7 +379,8 @@ export class DomScreens {
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     el.textContent = text;
-    document.body.appendChild(el);
+    el.dataset.screen = this.store.screen;
+    (this.root.querySelector('.inspector-bar') ?? document.body).appendChild(el);
     window.setTimeout(() => el.remove(), 2500);
   }
 
@@ -386,6 +388,8 @@ export class DomScreens {
     this.cancelActiveDrag();
     this.hideShopTooltip();
     this.clearPreview();
+    const toast = document.querySelector<HTMLElement>('.toast');
+    if (toast && toast.dataset.screen !== this.store.screen) toast.remove();
     const before = this.root.firstElementChild?.className;
     const wave = this.store.save.activeRun?.wave ?? 1;
     const biome = getBiomeForWave(wave);
@@ -401,6 +405,7 @@ export class DomScreens {
       this.renderMenu();
     } else if (screen === 'PREP') {
       this.renderPrep();
+      if (toast?.dataset.screen === screen) this.root.querySelector('.inspector-bar')?.appendChild(toast);
     } else if (screen === 'BATTLE') {
       this.renderBattleHud();
     } else if (screen === 'RESULT') {
@@ -1222,7 +1227,7 @@ export class DomScreens {
             </div>
 
             <div class="bench-row${tutBenchLit}">
-              <div class="bench-slots">${benchHtml}</div>
+              <div class="bench-slots" data-label="${t('storageLabel')}" role="group" aria-label="${t('storageLabel')}">${benchHtml}</div>
               <div class="sell-zone" data-sell-zone="1">
                 <span>${uiIcon('pouch')} ${t('sell')}</span>
                 <strong>+50%</strong>
@@ -1758,7 +1763,7 @@ export class DomScreens {
 
     return `
       <div class="item-card lv-${item.level}${selectedClass}${mergedClass}${craftedClass}${pair ? ' has-pair' : ''}" data-uid="${item.uid}">
-        <span class="item-lv">${t('lvl')}${item.level}</span>
+        <span class="item-lv${def.width === 1 && def.height === 1 ? ' single' : ''}"><span>${t('lvl')}</span>${item.level}</span>
         ${pair ? '<span class="pair-pip" aria-hidden="true">▲</span>' : ''}
         ${sizeTag}
         ${stats?.hasSynergy ? '<span class="item-syn-pip"></span>' : ''}
@@ -2341,7 +2346,7 @@ export class DomScreens {
           <div class="dock-item lv-${it.level}${isPassive ? ' is-passive' : ''}" data-dock-uid="${it.uid}">
             ${getItemSvg(it.defId)}
             ${it.level > 1 ? `<span class="dock-lv">${t('lvl')}${it.level}</span>` : ''}
-            ${isPassive ? '' : '<div class="dock-cd-mask"></div>'}
+            ${isPassive ? '' : '<div class="dock-cd-mask"></div><div class="dock-charge"></div>'}
           </div>
         `;
       })
@@ -2356,6 +2361,7 @@ export class DomScreens {
           ${waveTrail(run.wave)}
         </div>
         <div class="prep-header-right">
+          <span class="battle-clock"></span>
           <button class="btn btn-sm interactive" data-action="speed">
             ${t('speed')} ×${run.speedMult}
           </button>
@@ -2368,10 +2374,12 @@ export class DomScreens {
       ${reviveModal}
     `;
 
+    this.battleClock = this.root.querySelector('.battle-clock');
     this.root.querySelectorAll<HTMLElement>('.dock-item[data-dock-uid]').forEach((tile) => {
       const uid = tile.dataset.dockUid;
       if (uid) {
-        this.dockEls.set(uid, { tile, mask: tile.querySelector<HTMLElement>('.dock-cd-mask') });
+        tile.addEventListener('animationend', () => tile.classList.remove('is-firing'));
+        this.dockEls.set(uid, { tile, mask: tile.querySelector('.dock-cd-mask'), charge: tile.querySelector('.dock-charge') });
       }
     });
 
@@ -2396,18 +2404,26 @@ export class DomScreens {
 
   public updateBattleDock(sim: BattleSimulation, simInterp = 0): void {
     if (this.store.screen !== 'BATTLE' || this.store.pendingRevive) return;
+    if (this.battleClock) {
+      const fatigue = sim.elapsed >= FATIGUE_START_SECONDS;
+      const label = `${formatStat(sim.elapsed, 1)} ${t('sec')}${fatigue ? ' · ' + t('fatigue') : ''}`;
+      if (label !== this.battleClock.textContent) {
+        this.battleClock.textContent = label;
+        this.battleClock.classList.toggle('fatigue', fatigue);
+      }
+    }
     const activeInterp = sim.outcome === 'ongoing' ? simInterp : 0;
     for (const tr of sim.player.triggers) {
       const ref = this.dockEls.get(tr.sourceUid);
       if (!ref) continue;
-      if (ref.mask && tr.cooldown > 0) {
+      if (ref.mask && ref.charge && tr.cooldown > 0) {
         const remaining = Math.max(0, Math.min(1, 1 - (tr.timer + activeInterp) / tr.cooldown));
+        ref.charge.style.transform = `scaleX(${(1 - remaining).toFixed(3)})`;
         ref.mask.style.transform = `scaleY(${remaining.toFixed(3)})`;
       }
       const prev = this.lastTriggerTimers.get(tr.sourceUid);
       if (prev !== undefined && tr.timer < prev - 0.01) {
-        ref.tile.classList.remove('is-firing');
-        window.requestAnimationFrame(() => ref.tile.classList.add('is-firing'));
+        ref.tile.classList.add('is-firing');
       }
       this.lastTriggerTimers.set(tr.sourceUid, tr.timer);
     }

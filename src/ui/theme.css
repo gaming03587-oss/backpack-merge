@@ -45,8 +45,9 @@
   to { opacity: .95; }
 }
 .menu-title .wordmark-top {
-  letter-spacing: .075em;
-  filter: drop-shadow(0 2px #553320) drop-shadow(0 4px 4px #080301);
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: .095em;
+  filter: drop-shadow(0 2px #43210e) drop-shadow(0 3px 3px #080301);
 }
 .menu-title .wordmark-bot {
   background-image: linear-gradient(#fffad0 7%, #ffd96d 46%, #ef9b27 49%, #ffcc59 79%, #c77723);
@@ -79,8 +80,7 @@
 }
 .menu-actions .btn-primary:active:not(:disabled) { transform: translateY(3px); }
 .menu-screen .forge-section {
-  background: linear-gradient(145deg, #251913ee, #100c0aed);
-  border-color: #785637;
+  position: relative;
 }
 .menu-screen .forge-title { color: #e4c294; }
 .menu-title span { -webkit-text-fill-color: transparent; }
@@ -377,7 +377,33 @@ button.bs-psn { font: inherit; cursor: help; order: -1; }
 }
 .dock-item { width: var(--tile); height: var(--tile); padding: 1px; border-width: 1px; }
 .dock-item .item-svg { width: 100%; height: 100%; filter: brightness(1.22) drop-shadow(0 1px 2px #120909); }
-.dock-cd-mask { background: #09050336; border-top: 1px solid #ffdc9277; }
+.dock-cd-mask { background: #09050373; }
+.dock-charge {
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(2px, calc(var(--tile) * .09), 5px);
+  transform-origin: left;
+  transform: scaleX(0);
+  z-index: 2;
+  background: linear-gradient(#fff9c7, #ffca50 50%, #ee821e);
+  box-shadow: 0 -2px 6px #ffae3277;
+}
+.battle-hud .prep-header-right { position: relative; }
+.battle-clock {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  padding: 3px 10px;
+  min-width: 62px;
+  text-align: center;
+  font: 700 12px/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: #ffe2af;
+  white-space: nowrap;
+  border-bottom: 1px solid #926039;
+  background: linear-gradient(90deg, transparent, #170d09eb 14%, #170d09eb 86%, transparent);
+}
+.battle-clock.fatigue { color: #fac1ff; border-color: #df8deb; }
 .dock-lv { font-size: 8px; padding: 0 2px; left: 0; top: 0; }
 @media (min-height: 371px) and (max-height: 430px) {
   .battle-dock { --tile: min(28px, calc(9.6vw - 5px), calc(22dvh - 57px)); padding-block: 3px; }
@@ -403,7 +429,9 @@ button.bs-psn { font: inherit; cursor: help; order: -1; }
     padding: 1px 3px;
     font-size: 9px;
   }
-  .grid-item-slot .item-card.lv-1 .item-lv { display: none; }
+  .grid-item-slot .item-card .item-lv { font-size: 11px; }
+  .item-lv.single ~ .item-val { display: none; }
+  .item-card .item-lv.single ~ .pair-pip { width: 12px; height: 12px; font-size: 8px; }
 }
 
 
@@ -624,7 +652,7 @@ button.bs-psn { font: inherit; cursor: help; order: -1; }
 
 /* The same leather tooling surrounds both halves of the trading table.
    Nine-slicing keeps rivets round as more pockets are unlocked. */
-.prep-screen {
+:root {
   --leather: url('/assets/satchel.webp');
   --lip: inset 0 2px 6px #090300e0, 0 1px 1px #ffbb7566;
   --brass-edge: linear-gradient(#fff0a3, #be7634 39%, #75401a 72%, #ffcc72);
@@ -738,4 +766,105 @@ button.bs-psn { font: inherit; cursor: help; order: -1; }
   0% { opacity: 0; transform: scale(1.25); }
   27% { opacity: 1; transform: scale(.48); }
   100% { opacity: 0; transform: scale(1.55); }
+}
+
+
+/* Preserve the inspector's footprint while showing short feedback. */
+.inspector-bar { position: relative; }
+.inspector-bar:has(.toast) > :not(.toast) { visibility: hidden; }
+.inspector-bar .toast {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#492a15, #21120c);
+  color: #ffdf97;
+  padding: 2px 6px;
+  animation: none;
+  transform: none;
+}
+.item-card .item-lv { color: #ffe3a3; text-shadow: 0 1px 1px #000; }
+.item-lv.single span, .bench-cell .item-lv span { display: none; }
+.item-card .item-lv.single, .bench-cell .item-card .item-lv {
+  min-width: 14px;
+  padding: 2px;
+  font-size: 11px;
+  text-align: center;
+}
+.bench-slots { position: relative; margin-top: 12px; }
+.bench-slots::before {
+  content: attr(data-label);
+  position: absolute;
+  top: -15px;
+  inset-inline: 0;
+  color: #efd2a7;
+  text-shadow: 0 1px 2px black;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.shop-card .shop-craft-pip, .shop-card .shop-merge-pip {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 0 8px #ffb12994, inset 0 1px #fff3ac;
+}
+.shop-card .shop-craft-pip {
+  background: radial-gradient(#c65aff, #571486);
+  color: white;
+  border: 1px solid #f4caff;
+  font-size: 16px;
+  box-shadow: 0 0 10px #d248ff, inset 0 1px #ffe4ff;
+}
+.shop-card.can-craft:not(.is-empty) {
+  background: radial-gradient(ellipse at 50% 25%, #622d72, #211123 78%);
+}
+.menu-screen .forge-section {
+  border-radius: 4px 14px;
+  background: linear-gradient(115deg, #36201de3, #110d10f5 68%), var(--leather) center / cover;
+  border: 1px solid #aa7342;
+  box-shadow: inset 0 0 0 3px #1a100a, inset 0 0 0 4px #c38d5059, 0 8px 20px #08030599;
+}
+.menu-screen .forge-section::before, .menu-screen .forge-section::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle at 35% 30%, #fff6cf, #bc803c 34%, #502d11 70%);
+  box-shadow: 0 0 0 1px #301906, 0 0 0 2px #ab7440;
+  transform: rotate(45deg);
+}
+.menu-screen .forge-section::before { top: 3px; left: 3px; }
+.menu-screen .forge-section::after { bottom: 3px; right: 3px; }
+.forge-section .forge-header {
+  border-image: linear-gradient(90deg, #805127, #efbe7b, #764424) 1;
+}
+.forge-section .upgrade-emblem {
+  background: radial-gradient(#583519, #170d09 72%);
+  border-color: #b47a3e;
+  box-shadow: 0 1px 3px black, inset 0 0 0 2px #20150f;
+}
+@media (min-width: 860px) and (min-height: 620px) {
+  .menu-screen .forge-section { width: min(36vw, 354px); padding: 17px; }
+  .forge-section .upgrade-row { padding-block: 10px; }
+}
+@media (max-width: 859px) and (orientation: portrait) {
+  .menu-screen .forge-section { padding: 12px 14px; }
+  .forge-section .upgrade-row { padding-block: 5px; }
+  .menu-stage { padding-top: clamp(10px, 2.5vh, 24px); }
+  .menu-screen::after {
+    content: '';
+    position: fixed;
+    inset: auto 0 0;
+    height: 18px;
+    pointer-events: none;
+    z-index: 3;
+    background: linear-gradient(transparent, #100906bb);
+  }
 }

@@ -398,6 +398,12 @@ function computeRigPose(p: FighterDrawParams, spec: FighterSpec): RigPose {
     airLift: spec.hovers ? 0.35 : 0,
   };
 
+  if (spec.weapon === 'axe' && p.isHero) {
+    pose.fShoulder -= 0.27;
+    pose.fElbow += 0.15;
+    pose.wrist += 0.43;
+  }
+
   // Articulated 3-phase attack (wind-up -> explosive strike -> follow-through)
   if (p.attackPhase > 0 && p.death < 0.05) {
     const a = p.attackPhase;
@@ -525,8 +531,8 @@ function drawGroundShadow(ctx: CanvasRenderingContext2D, rx: number, ry: number)
   ctx.translate(0, 3);
   ctx.scale(1, ry / rx);
   const g = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
-  g.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
-  g.addColorStop(0.65, 'rgba(0, 0, 0, 0.26)');
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.79)');
+  g.addColorStop(0.65, 'rgba(0, 0, 0, 0.36)');
   g.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = g;
   ctx.beginPath();
@@ -1648,12 +1654,12 @@ function drawLitRig(
   e.globalCompositeOperation = 'copy';
   e.drawImage(c.canvas, 0, 0);
   e.globalCompositeOperation = 'destination-out';
-  e.drawImage(c.canvas, -lx * 3.6, -dy * 3.6);
+  e.drawImage(c.canvas, -lx * 4.5, -dy * 4.5);
   e.globalCompositeOperation = 'source-in';
   e.fillStyle = rim;
   e.fillRect(0, 0, e.canvas.width, e.canvas.height);
   e.restore();
-  c.globalAlpha = intensity * 0.62;
+  c.globalAlpha = Math.min(0.94, 0.24 + intensity * 0.78);
   c.drawImage(e.canvas, -left, -above, rigWidth, rigHeight);
   if (p.hitFlash > 0.12) {
     c.globalAlpha = Math.min(0.72, p.hitFlash * 0.85);
@@ -1681,7 +1687,7 @@ export function drawFighterSprite(ctx: CanvasRenderingContext2D, p: FighterDrawP
   ctx.save();
   ctx.translate(p.x, p.y);
 
-  // Light pool, cast shadow and small scuffs beneath the boots.
+  // Light pool, cast shadow beneath the boots.
   ctx.save();
   ctx.scale(baseScale, baseScale);
   ctx.translate(pose.pelvisX * facing, 3);
@@ -1691,14 +1697,6 @@ export function drawFighterSprite(ctx: CanvasRenderingContext2D, p: FighterDrawP
   ctx.translate(-p.light.dx * 27, 6);
   drawGroundShadow(ctx, 54, 30);
   ctx.restore();
-  ctx.save();
-  ctx.translate(0, 3);
-  ctx.fillStyle = p.light.bounce;
-  ctx.globalAlpha = 0.36;
-  for (let i = 0; i < 9; i++)
-    ctx.fillRect((((i * 37) % 85) - 42) * baseScale, 5 * Math.sin(i * 13.7), 2 + (i % 5), 1);
-  ctx.restore();
-
   // Dynamic ground shadow shrinks and softens when airborne/lunging
   const shadowScale = Math.max(0.55, 1 - pose.airLift * 0.45);
   ctx.save();
@@ -1706,8 +1704,8 @@ export function drawFighterSprite(ctx: CanvasRenderingContext2D, p: FighterDrawP
   ctx.globalAlpha = Math.max(0.35, (1 - pose.airLift * 0.5) * (1 - p.death * 0.35));
   drawGroundShadow(
     ctx,
-    (p.isBoss ? 44 : 28) * shadowScale * baseScale,
-    (p.isBoss ? 11 : 8) * shadowScale * baseScale,
+    (p.isBoss ? 46 : 36) * shadowScale * baseScale,
+    (p.isBoss ? 12 : 9) * shadowScale * baseScale,
   );
   ctx.restore();
 
